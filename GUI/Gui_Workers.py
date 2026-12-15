@@ -2,6 +2,13 @@
 # -*- coding: utf-8 -*-
 """
 Gui_Workers.py — фоновые потоки для GUI.
+
+QuickScanWorker — быстрое чтение шапки логов.
+SingleWorker    — одиночный парсинг + экспорт.
+BatchWorker     — пакетный парсинг + экспорт.
+
+Если в Settings.ini включён CRM2 (crm_enabled=true),
+компоненты обогащаются полем stock_qty через CRMChecker.
 """
 
 import os
@@ -9,11 +16,39 @@ import os
 from PyQt6.QtCore import QThread, pyqtSignal
 
 from Core.Core_System_Info import parse_system_info
+from Utils.Utils_Settings import (
+    read_crm_enabled, read_crm_user_login, read_crm_client_secret,
+)
 
+
+# ==============================================================================
+# ВСПОМОГАТЕЛЬНОЕ: ОБОГАЩЕНИЕ КОМПОНЕНТОВ ИЗ CRM2
+# ==============================================================================
+
+def _enrich_with_crm(components, checker, cache):
+    """
+    Проставляет comp["stock_qty"] для каждого уникального BOM.
+    cache — общий словарь {bom: qty} (для batch).
+    """
+    for comp in components:
+        bom = comp.get("bom", "")
+        if not bom or bom == "N/A":
+            continue
+        if bom not in cache:
+            try:
+                cache[bom] = checker.get_stock_qty_with_analogs(bom)
+            except Exception:
+                cache[bom] = ""
+        comp["stock_qty"] = cache[bom]
+
+
+# ==============================================================================
+# QUICK SCAN
+# ==============================================================================
 
 class QuickScanWorker(QThread):
     """Быстрое чтение только шапки логов (SUMMARY) для заполнения таблицы."""
-    
+
     system_found_signal = pyqtSignal(dict)
     finished_signal = pyqtSignal()
 
@@ -31,8 +66,8 @@ class QuickScanWorker(QThread):
                 return
             try:
                 files = sorted([
-                    os.path.join(self.path, f) 
-                    for f in os.listdir(self.path) 
+                    os.path.join(self.path, f)
+                    for f in os.listdir(self.path)
                     if f.lower().endswith(".txt") and os.path.isfile(os.path.join(self.path, f))
                 ])
             except Exception:
@@ -41,16 +76,16 @@ class QuickScanWorker(QThread):
         for fpath in files:
             if not os.path.exists(fpath):
                 continue
-                
+
             try:
                 with open(fpath, "r", encoding="utf-8", errors="ignore") as f:
                     head = f.read(5000)
-                
+
                 sys_info = parse_system_info(head)
-                
+
                 if sys_info.get("name") == "N/A" and sys_info.get("model") == "N/A":
                     continue
-                    
+
                 row = {
                     "name":       sys_info.get("name", "N/A"),
                     "model":      sys_info.get("model", "N/A"),
@@ -63,13 +98,17 @@ class QuickScanWorker(QThread):
                 self.system_found_signal.emit(row)
             except Exception:
                 pass
-                
+
         self.finished_signal.emit()
 
 
+# ==============================================================================
+# SINGLE
+# ==============================================================================
+
 class SingleWorker(QThread):
     """Воркер для одиночного парсинга."""
-    
+
     log_signal = pyqtSignal(str)
     system_signal = pyqtSignal(dict)
     component_progress_signal = pyqtSignal(str, int)
@@ -105,6 +144,20 @@ class SingleWorker(QThread):
                 self.log_signal.emit(f"Customer: {self.customer or '-'}")
                 self.log_signal.emit(f"Project: {self.project or '-'}")
 
+            # --- CRM2: обогащение ---
+            if read_crm_enabled():
+                try:
+                    from Core.Core_CRM_Checker import CRMChecker
+                    checker = CRMChecker(
+                        client_secret=read_crm_client_secret(),
+                        user_login=read_crm_user_login(),
+                    )
+                    cache = {}
+                    _enrich_with_crm(components, checker, cache)
+                    self.log_signal.emit(f"CRM2: stock updated for {len(cache)} BOM(s)")
+                except Exception as e:
+                    self.log_signal.emit(f"CRM2: ошибка — {e}")
+
             self.log_signal.emit("Generating Excel...")
             exporter = ExcelExporter()
             output_dir = os.path.dirname(os.path.abspath(self.file_path))
@@ -121,7 +174,7 @@ class SingleWorker(QThread):
             )
 
             self.log_signal.emit(f"Excel created: {result_path}")
-            
+
             row = {
                 "name": sys_info.get("name", "N/A"),
                 "model": sys_info.get("model", "N/A"),
@@ -140,9 +193,13 @@ class SingleWorker(QThread):
             self.finished_signal.emit(False, str(e), "")
 
 
+# ==============================================================================
+# BATCH
+# ==============================================================================
+
 class BatchWorker(QThread):
     """Воркер для пакетного парсинга папки."""
-    
+
     log_signal = pyqtSignal(str)
     system_signal = pyqtSignal(dict)
     progress_signal = pyqtSignal(int, int, str)
@@ -186,6 +243,20 @@ class BatchWorker(QThread):
             success_count = 0
             error_count = 0
 
+            # --- CRM2: общий checker и кэш на весь batch ---
+            crm_checker = None
+            crm_cache = {}
+            if read_crm_enabled():
+                try:
+                    from Core.Core_CRM_Checker import CRMChecker
+                    crm_checker = CRMChecker(
+                        client_secret=read_crm_client_secret(),
+                        user_login=read_crm_user_login(),
+                    )
+                    self.log_signal.emit("CRM2: enabled")
+                except Exception as e:
+                    self.log_signal.emit(f"CRM2: ошибка инициализации — {e}")
+
             for idx, fname in enumerate(txt_files, start=1):
                 if self._is_stopped:
                     self.log_signal.emit("Stop requested. Finishing...")
@@ -197,11 +268,15 @@ class BatchWorker(QThread):
 
                 try:
                     sys_info, components = parser.parse_file(full_path)
+
+                    if crm_checker is not None:
+                        _enrich_with_crm(components, crm_checker, crm_cache)
+
                     systems_data.append((sys_info, components))
-                    
+
                     self.log_signal.emit(f"    OK: {sys_info['name']} ({len(components)} components)")
                     success_count += 1
-                    
+
                     row = {
                         "name": sys_info.get("name", "N/A"),
                         "model": sys_info.get("model", "N/A"),
@@ -212,7 +287,7 @@ class BatchWorker(QThread):
                         "log_path": full_path,
                     }
                     self.system_signal.emit(row)
-                    
+
                 except Exception as e:
                     error_count += 1
                     self.log_signal.emit(f"    SKIP: {e}")
@@ -253,7 +328,7 @@ class BatchWorker(QThread):
             summary = f"Parsed: {success_count}/{total}"
             if error_count:
                 summary += f", errors: {error_count}"
-            
+
             self.log_signal.emit(summary)
             self.log_signal.emit(f"Excel created: {result_path}")
 

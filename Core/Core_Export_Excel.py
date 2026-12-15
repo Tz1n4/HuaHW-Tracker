@@ -1,53 +1,22 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Export_Excel.py — генерация Excel-отчёта по форме ЗИП.
+Core_Export_Excel.py — генерация Excel-отчёта по форме ЗИП.
 
 Класс ExcelExporter:
-- берёт шаблон Form.xlsx (лежит рядом со скриптом),
+- берёт шаблон Core_Form.xlsx,
 - копирует его,
 - заполняет лист "ЗИП" данными из парсера,
 - сохраняет результат.
 
 Режимы:
 - export_single(sys_info, components, output_dir, name_hint)
-      1 лог → 1 файл, 1 СХД внутри.
-
 - export_batch(systems_data, output_dir, folder_name)
-      N логов → 1 файл, N СХД внутри (batch).
 
-Логика заполнения листа "ЗИП":
-  Для каждой СХД i = 1, 2, 3...:
-    1. Корневая строка (A = i):
-         F = System Name
-         G = Huawei
-         H = Product Model
-         I = Product Serial Number
-         J = парт-номер оборудования (extract_part_number_from_serial)
-         K = Description enclosure CTE0
-         L = Storage
-    2. Дочерние строки (A = i.1, i.2, ...) — уникальные BOM:
-         K = name (Description или Vendor Model)
-         L = категория по типу
-         M = BOM (для SFP без BOM — пусто)
-         N = комментарий (для SFP без BOM)
-         O = количество таких компонентов
-         P = 1
-         R = =P{row}-Q{row}
-    3. Memory (синтетическая, всегда):
-         K = TEXT_MEMORY
-         L = "Memory"
-         P = 1
-         R = =P{row}-Q{row}
-    4. System Disk Drive (синтетическая, всегда последняя):
-         K = TEXT_SYSTEM_DISK
-         L = "System Disk Drive"
-         P = 1
-         R = =P{row}-Q{row}
-
-Стили:
-  - Корневая строка → копирует стиль со строки 2 шаблона.
-  - Дочерние, Memory, SystemDisk → копируют стиль со строки 3 шаблона.
+Колонки:
+  Q — Кол-во на складах (из CRM2, если обогащено в компоненте через stock_qty)
+  R — Отклонение =P-Q
+  S — Количество в Закуп =IF(R<=0,0,R)
 """
 
 import os
@@ -63,13 +32,14 @@ from Utils.Utils_Constants import (
     COL_NO, COL_CUSTOMER, COL_PROJECT,
     COL_SYS_NAME, COL_VENDOR, COL_MODEL, COL_SN, COL_PART_HW,
     COL_ZIP_NAME, COL_ZIP_TYPE, COL_PART_ZIP, COL_COMMENT,
-    COL_QTY_UNIT, COL_QTY_ZIP, COL_QTY_STOCK, COL_DELTA,
+    COL_QTY_UNIT, COL_QTY_ZIP, COL_QTY_STOCK, COL_DELTA, COL_QTY_BUY,
     ZIP_DATA_START_ROW,
     TYPE_TO_CATEGORY, ENCLOSURE_CTE_CATEGORY, ENCLOSURE_DAE_CATEGORY,
     TYPE_PRIORITY,
     TEXT_MEMORY, TEXT_SYSTEM_DISK, CATEGORY_SYSTEM_DISK, TEXT_SFP_NO_BOM_TEMPLATE,
     OUTPUT_NAME_TEMPLATE, TIMESTAMP_FORMAT,
-    DEFAULT_VENDOR, DEFAULT_QTY_ZIP, DELTA_FORMULA_TEMPLATE,
+    DEFAULT_VENDOR, DEFAULT_QTY_ZIP,
+    DELTA_FORMULA_TEMPLATE, BUY_FORMULA_TEMPLATE,
 )
 from Utils.Utils_Regex_Helpers import (
     extract_part_number_from_serial,
@@ -85,7 +55,7 @@ def _is_real_bom(value):
 
 
 class ExcelExporter:
-    """Формирует Excel-отчёт ЗИП по шаблону Form.xlsx."""
+    """Формирует Excel-отчёт ЗИП по шаблону Core_Form.xlsx."""
 
     def __init__(self, template_path=None):
         self.template_path = template_path or TEMPLATE_PATH
@@ -190,7 +160,7 @@ class ExcelExporter:
     # --------------------------------------------------------------------------
 
     def _set(self, ws, row, col, value):
-        """Запись значения с санитизацией (удаление непечатаемых символов)."""
+        """Запись значения с санитизацией."""
         ws.cell(row=row, column=col).value = sanitize_for_excel(value)
 
     # --------------------------------------------------------------------------
@@ -251,7 +221,13 @@ class ExcelExporter:
 
         self._set(ws, row, COL_QTY_UNIT, child["count"])
         self._set(ws, row, COL_QTY_ZIP, DEFAULT_QTY_ZIP)
+
+        stock_qty = child.get("stock_qty", "")
+        if stock_qty is not None and stock_qty != "":
+            self._set(ws, row, COL_QTY_STOCK, stock_qty)
+
         self._set(ws, row, COL_DELTA, DELTA_FORMULA_TEMPLATE.format(row=row))
+        self._set(ws, row, COL_QTY_BUY, BUY_FORMULA_TEMPLATE.format(row=row))
 
     def _write_synthetic_row(self, ws, row, sys_index, child_index, sys_info,
                              text, category, customer="", project=""):
@@ -263,6 +239,7 @@ class ExcelExporter:
         self._set(ws, row, COL_ZIP_TYPE, category)
         self._set(ws, row, COL_QTY_ZIP, DEFAULT_QTY_ZIP)
         self._set(ws, row, COL_DELTA, DELTA_FORMULA_TEMPLATE.format(row=row))
+        self._set(ws, row, COL_QTY_BUY, BUY_FORMULA_TEMPLATE.format(row=row))
 
     # --------------------------------------------------------------------------
     # ПОДГОТОВКА ДОЧЕРНИХ СТРОК
@@ -293,8 +270,11 @@ class ExcelExporter:
                     "bom":  bom,
                     "id":   comp_id,
                     "count": 0,
+                    "stock_qty": comp.get("stock_qty", ""),
                 }
             grouped[key]["count"] += 1
+            if "stock_qty" in comp and grouped[key].get("stock_qty", "") == "":
+                grouped[key]["stock_qty"] = comp["stock_qty"]
 
         result = []
         for (comp_type, bom), grp in grouped.items():
@@ -323,6 +303,7 @@ class ExcelExporter:
                 "count":     grp["count"],
                 "priority":  priority,
                 "bom":       bom,
+                "stock_qty": grp.get("stock_qty", ""),
             })
 
         result.sort(key=lambda x: (x["priority"], x["bom"]))
