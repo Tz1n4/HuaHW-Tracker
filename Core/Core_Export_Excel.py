@@ -9,14 +9,11 @@ Core_Export_Excel.py — генерация Excel-отчёта по форме �
 - заполняет лист "ЗИП" данными из парсера,
 - сохраняет результат.
 
-Режимы:
-- export_single(sys_info, components, output_dir, name_hint)
-- export_batch(systems_data, output_dir, folder_name)
-
 Колонки:
   Q — Кол-во на складах (из CRM2, если обогащено в компоненте через stock_qty)
   R — Отклонение =P-Q
   S — Количество в Закуп =IF(R<=0,0,R)
+  N — Комментарий (включая блок "Просчитано с учётом аналогов:")
 """
 
 import os
@@ -216,8 +213,25 @@ class ExcelExporter:
         self._set(ws, row, COL_ZIP_TYPE, child["category"])
         self._set(ws, row, COL_PART_ZIP, child["bom_for_M"])
 
-        if child["comment"]:
-            self._set(ws, row, COL_COMMENT, child["comment"])
+        # --- N: комментарий + блок аналогов ---
+        comment = child.get("comment", "") or ""
+        analogs = child.get("stock_analogs", []) or []
+
+        if analogs:
+            lines = ["Просчитано с учётом аналогов:"]
+            for a in analogs:
+                lines.append(f"{a['part_number']} ({a['qty']} шт.)")
+            analogs_block = "\n".join(lines)
+
+            if comment:
+                comment = comment + "\n\n" + analogs_block
+            else:
+                comment = analogs_block
+
+        if comment:
+            self._set(ws, row, COL_COMMENT, comment)
+            cell = ws.cell(row=row, column=COL_COMMENT)
+            cell.alignment = cell.alignment.copy(wrapText=True)
 
         self._set(ws, row, COL_QTY_UNIT, child["count"])
         self._set(ws, row, COL_QTY_ZIP, DEFAULT_QTY_ZIP)
@@ -271,10 +285,13 @@ class ExcelExporter:
                     "id":   comp_id,
                     "count": 0,
                     "stock_qty": comp.get("stock_qty", ""),
+                    "stock_analogs": comp.get("stock_analogs", []),
                 }
             grouped[key]["count"] += 1
             if "stock_qty" in comp and grouped[key].get("stock_qty", "") == "":
                 grouped[key]["stock_qty"] = comp["stock_qty"]
+            if "stock_analogs" in comp and not grouped[key].get("stock_analogs"):
+                grouped[key]["stock_analogs"] = comp["stock_analogs"]
 
         result = []
         for (comp_type, bom), grp in grouped.items():
@@ -304,6 +321,7 @@ class ExcelExporter:
                 "priority":  priority,
                 "bom":       bom,
                 "stock_qty": grp.get("stock_qty", ""),
+                "stock_analogs": grp.get("stock_analogs", []),
             })
 
         result.sort(key=lambda x: (x["priority"], x["bom"]))

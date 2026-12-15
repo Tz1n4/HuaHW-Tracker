@@ -16,6 +16,8 @@ import time
 import urllib3
 import requests
 
+from Utils.Utils_Locale import tr, trf
+
 urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 
 # ---------------------------------------------------------------------------
@@ -58,7 +60,7 @@ class CRMChecker:
             return self._token
 
         if not self.client_secret:
-            raise RuntimeError("CRM_CLIENT_SECRET is not set")
+            raise RuntimeError(tr("crm_test_no_secret"))
 
         r = self.session.post(
             AUTH_URL,
@@ -73,13 +75,13 @@ class CRMChecker:
         )
         if r.status_code != 200:
             raise RuntimeError(
-                f"CRM auth failed: HTTP {r.status_code}: {r.text[:300]}"
+                trf("crm_test_auth_failed", e=f"HTTP {r.status_code}: {r.text[:300]}")
             )
 
         js = r.json()
         token = js.get("access_token")
         if not token:
-            raise RuntimeError("CRM auth: no access_token in response")
+            raise RuntimeError(trf("crm_test_auth_failed", e="no access_token"))
 
         expires_in = js.get("expires_in", 3600)
         self._token = token
@@ -116,23 +118,23 @@ class CRMChecker:
         Возвращает (ok: bool, message: str).
         """
         if not self.client_secret:
-            return False, "Не задан секрет (client_secret)"
+            return False, tr("crm_test_no_secret")
         if not self.user_login:
-            return False, "Не задан логин (X-Hostco-User)"
+            return False, tr("crm_test_no_login")
 
         try:
             token = self._ensure_token()
         except Exception as e:
-            return False, f"Авторизация не удалась: {e}"
+            return False, trf("crm_test_auth_failed", e=e)
 
         try:
             url = CRM_BASE_URL + "api/SparePartStatuses/All"
             r = self.session.get(url, headers=self._headers(), timeout=10)
         except Exception as e:
-            return False, f"Ошибка запроса: {e}"
+            return False, trf("crm_test_request_failed", e=e)
 
         if r.status_code != 200:
-            return False, f"API вернул HTTP {r.status_code}"
+            return False, trf("crm_test_http_error", code=r.status_code)
 
         try:
             statuses = r.json() or []
@@ -147,14 +149,15 @@ class CRMChecker:
             elif s.get("id") == STATUS_REF_ID:
                 ref_name = s.get("name")
 
-        msg = (
-            f"OK. Токен получен ({len(token)} симв.), "
-            f"статусов: {len(statuses)}."
+        msg = trf(
+            "crm_test_ok",
+            token_len=len(token),
+            status_count=len(statuses),
         )
         if ready_name:
-            msg += f" Ready='{ready_name}'"
+            msg += " " + trf("crm_test_ready", name=ready_name)
         if ref_name:
-            msg += f", REF='{ref_name}'"
+            msg += ", " + trf("crm_test_ref", name=ref_name)
         return True, msg
 
     def get_stock_qty(self, part_number: str) -> int:
@@ -173,22 +176,38 @@ class CRMChecker:
         """
         То же, но с учётом аналогов (SparePartAnalogs/ByPartNumber).
         """
-        if not part_number or not self.client_secret or not self.user_login:
-            return 0
+        return self.get_stock_info(part_number)["total"]
 
-        total = 0
+    def get_stock_info(self, part_number: str):
+        """
+        Возвращает разбивку по складу:
+          {
+            "total": int,
+            "base": int,
+            "analogs": [{"part_number": str, "qty": int}, ...],
+          }
+        """
+        result = {"total": 0, "base": 0, "analogs": []}
+        if not part_number or not self.client_secret or not self.user_login:
+            return result
+
         try:
-            total += self._count_for_part_number(part_number)
+            base_qty = self._count_for_part_number(part_number)
         except Exception:
-            pass
+            base_qty = 0
+
+        result["base"] = base_qty
+        result["total"] = base_qty
 
         for analog_pn in self._get_analog_part_numbers(part_number):
             try:
-                total += self._count_for_part_number(analog_pn)
+                aqty = self._count_for_part_number(analog_pn)
             except Exception:
-                pass
+                aqty = 0
+            result["analogs"].append({"part_number": analog_pn, "qty": aqty})
+            result["total"] += aqty
 
-        return total
+        return result
 
     # ------------------------------------------------------------------
     # ВНУТРЕННИЕ

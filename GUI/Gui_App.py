@@ -27,7 +27,8 @@ from GUI.Gui_Styles import (
     STYLE_BTN_ACTIVE, STYLE_BTN_INACTIVE, STYLE_BTN_DARK, STYLE_BTN_DANGER
 )
 from Utils.Utils_Settings import (
-    read_mode, write_mode, read_components, write_components
+    read_mode, write_mode, read_components, write_components,
+    read_crm_enabled, read_crm_user_login, read_crm_client_secret,
 )
 from Utils.Utils_System import open_in_system, open_url, reveal_path
 from Utils.Utils_Constants import (
@@ -472,7 +473,14 @@ class HuaHWTrackerGUI(QMainWindow):
         if not self.validate_inputs():
             return
 
-        self._save_on_change()
+        # --- Проверка связи с CRM2 (только если CRM включена) ---
+        if read_crm_enabled():
+            if not self._check_crm_connection():
+                QMessageBox.warning(
+                    self,
+                    tr("warning"),
+                    tr("err_crm_no_connection")
+                )
 
         self._save_on_change()
 
@@ -541,6 +549,19 @@ class HuaHWTrackerGUI(QMainWindow):
 
         self.worker.start()
         self.status_bar.showMessage(tr("processing"))
+
+    def _check_crm_connection(self) -> bool:
+        """Проверяет доступность CRM2. Возвращает True, если связь есть."""
+        try:
+            from Core.Core_CRM_Checker import CRMChecker
+            checker = CRMChecker(
+                client_secret=read_crm_client_secret(),
+                user_login=read_crm_user_login(),
+            )
+            QApplication.processEvents()
+            return checker.check_connection()
+        except Exception:
+            return False
 
     # --------------------------------------------------------------------------
     # ОСТАЛЬНЫЕ МЕТОДЫ

@@ -29,10 +29,6 @@ from Utils.Utils_Settings import (
 )
 
 
-# ==============================================================================
-# DEFAULTS
-# ==============================================================================
-
 DEFAULTS = {
     "start_mode":        "last",
     "default_folder":    "",
@@ -49,10 +45,6 @@ DEFAULTS = {
     "detailed_components": "Controller,Disk,Power Supply,BBU,Fan,I/O Module,Expansion Board,SFP Module,Enclosure",
 }
 
-
-# ==============================================================================
-# DIALOG
-# ==============================================================================
 
 class SettingsDialog(QDialog):
     """Settings dialog. Reads/writes via the passed QSettings instance."""
@@ -180,30 +172,28 @@ class SettingsDialog(QDialog):
         layout.addWidget(diag_box)
 
         # --- CRM2 API ---
-        crm_box = QGroupBox("CRM2 API")
+        crm_box = QGroupBox(tr("crm_box"))
         crm_layout = QVBoxLayout(crm_box)
 
-        self.cb_crm_enabled = QCheckBox(
-            "Использовать CRM2 (заполнять колонку «Кол-во на складах» по статусам Ready/REF)"
-        )
+        self.cb_crm_enabled = QCheckBox(tr("crm_enabled"))
         crm_layout.addWidget(self.cb_crm_enabled)
 
         crm_form = QFormLayout()
         crm_form.setSpacing(8)
 
         self.crm_login_edit = QLineEdit()
-        self.crm_login_edit.setPlaceholderText("логин пользователя CRM")
-        crm_form.addRow("Логин (X-Hostco-User):", self.crm_login_edit)
+        self.crm_login_edit.setPlaceholderText(tr("crm_ph_login"))
+        crm_form.addRow(tr("crm_label_login"), self.crm_login_edit)
 
         self.crm_secret_edit = QLineEdit()
         self.crm_secret_edit.setEchoMode(QLineEdit.EchoMode.Password)
-        self.crm_secret_edit.setPlaceholderText("client_secret")
-        crm_form.addRow("Ключ интеграции (client_secret):", self.crm_secret_edit)
+        self.crm_secret_edit.setPlaceholderText(tr("crm_ph_secret"))
+        crm_form.addRow(tr("crm_label_secret"), self.crm_secret_edit)
 
         crm_layout.addLayout(crm_form)
 
         crm_btn_row = QHBoxLayout()
-        self.crm_test_btn = QPushButton("Тест подключения")
+        self.crm_test_btn = QPushButton(tr("crm_btn_test"))
         self.crm_test_btn.clicked.connect(self._test_crm)
         crm_btn_row.addWidget(self.crm_test_btn)
         crm_btn_row.addStretch(1)
@@ -216,7 +206,6 @@ class SettingsDialog(QDialog):
 
         layout.addWidget(crm_box)
 
-        # --- Кнопки ---
         btn_row = QHBoxLayout()
 
         self.reset_btn = QPushButton(tr("settings_reset"))
@@ -241,7 +230,6 @@ class SettingsDialog(QDialog):
     # --------------------------------------------------------------------------
 
     def _load_from_settings(self):
-        """Reads current values from QSettings into the widgets."""
         s = self.settings
 
         start_mode = s.value("General/start_mode", DEFAULTS["start_mode"], type=str)
@@ -289,13 +277,11 @@ class SettingsDialog(QDialog):
         if idx >= 0:
             self.lang_combo.setCurrentIndex(idx)
 
-        # CRM2 — читаем напрямую из Settings.ini
         self.cb_crm_enabled.setChecked(read_crm_enabled())
         self.crm_login_edit.setText(read_crm_user_login())
         self.crm_secret_edit.setText(read_crm_client_secret())
 
     def _save_and_close(self):
-        """Writes all values back to QSettings and closes the dialog."""
         s = self.settings
 
         if self.rb_single.isChecked():
@@ -322,7 +308,6 @@ class SettingsDialog(QDialog):
 
         s.sync()
 
-        # CRM2 — пишем напрямую в Settings.ini
         write_crm_enabled(self.cb_crm_enabled.isChecked())
         write_crm_user_login(self.crm_login_edit.text().strip())
         write_crm_client_secret(self.crm_secret_edit.text().strip())
@@ -337,7 +322,6 @@ class SettingsDialog(QDialog):
     # --------------------------------------------------------------------------
 
     def _browse_folder(self):
-        """Pick a default folder."""
         current = self.folder_edit.text().strip()
         if not current or not os.path.isdir(current):
             current = ""
@@ -349,7 +333,6 @@ class SettingsDialog(QDialog):
             self.folder_edit.setText(folder)
 
     def _browse_export_folder(self):
-        """Pick a default export folder."""
         current = self.export_edit.text().strip()
         if not current or not os.path.isdir(current):
             current = ""
@@ -361,7 +344,6 @@ class SettingsDialog(QDialog):
             self.export_edit.setText(folder)
 
     def _reset_to_defaults(self):
-        """Restores widgets to default values (without saving)."""
         answer = QMessageBox.question(
             self, tr("settings_reset_title"),
             tr("settings_reset_text"),
@@ -393,11 +375,9 @@ class SettingsDialog(QDialog):
         if idx >= 0:
             self.lang_combo.setCurrentIndex(idx)
 
-        # Сбрасываем выбранные компоненты в настройках напрямую
         self.settings.setValue("General/detailed_components", DEFAULTS["detailed_components"])
         self.settings.sync()
 
-        # CRM2 — сброс виджетов (в файл запишется только по Сохранить)
         self.cb_crm_enabled.setChecked(False)
         self.crm_login_edit.setText("")
         self.crm_secret_edit.setText("")
@@ -407,17 +387,16 @@ class SettingsDialog(QDialog):
     # --------------------------------------------------------------------------
 
     def _test_crm(self):
-        """Кнопка «Тест» — проверяет подключение к CRM2 с текущими полями."""
         login = self.crm_login_edit.text().strip()
         secret = self.crm_secret_edit.text().strip()
 
         if not login or not secret:
             self.crm_test_label.setStyleSheet("color: #F44336;")
-            self.crm_test_label.setText("Заполните логин и секрет.")
+            self.crm_test_label.setText(tr("crm_test_need_creds"))
             return
 
         self.crm_test_label.setStyleSheet("color: #aaa;")
-        self.crm_test_label.setText("Проверка подключения...")
+        self.crm_test_label.setText(tr("crm_test_in_progress"))
         QApplication.processEvents()
 
         try:
@@ -425,7 +404,7 @@ class SettingsDialog(QDialog):
             checker = CRMChecker(client_secret=secret, user_login=login)
             ok, msg = checker.test_connection()
         except Exception as e:
-            ok, msg = False, f"Ошибка импорта/вызова: {e}"
+            ok, msg = False, trf("crm_test_auth_failed", e=e)
 
         if ok:
             self.crm_test_label.setStyleSheet("color: #4CAF50;")
@@ -438,7 +417,6 @@ class SettingsDialog(QDialog):
     # --------------------------------------------------------------------------
 
     def _offer_restart(self, new_lang):
-        """Спрашивает, перезапустить ли приложение для применения языка."""
         answer = QMessageBox.question(
             self,
             tr("settings_restart_title"),

@@ -11,7 +11,7 @@ import os
 # 1. ОБЩИЕ СВЕДЕНИЯ О ПАРСЕРЕ
 # ==============================================================================
 
-PARSER_VERSION = "1.9.9"
+PARSER_VERSION = "1.9.10"
 PARSER_NAME = "HuaHW-Tracker"
 
 SUPPORTED_VERSIONS_DESCRIPTION = {

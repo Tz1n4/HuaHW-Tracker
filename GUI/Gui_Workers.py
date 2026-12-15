@@ -8,7 +8,8 @@ SingleWorker    — одиночный парсинг + экспорт.
 BatchWorker     — пакетный парсинг + экспорт.
 
 Если в Settings.ini включён CRM2 (crm_enabled=true),
-компоненты обогащаются полем stock_qty через CRMChecker.
+компоненты обогащаются полями stock_qty и stock_analogs
+через CRMChecker.
 """
 
 import os
@@ -27,8 +28,8 @@ from Utils.Utils_Settings import (
 
 def _enrich_with_crm(components, checker, cache):
     """
-    Проставляет comp["stock_qty"] для каждого уникального BOM.
-    cache — общий словарь {bom: qty} (для batch).
+    Проставляет comp["stock_qty"] и comp["stock_analogs"] для каждого уникального BOM.
+    cache — общий словарь {bom: dict} (для batch).
     """
     for comp in components:
         bom = comp.get("bom", "")
@@ -36,10 +37,12 @@ def _enrich_with_crm(components, checker, cache):
             continue
         if bom not in cache:
             try:
-                cache[bom] = checker.get_stock_qty_with_analogs(bom)
+                cache[bom] = checker.get_stock_info(bom)
             except Exception:
-                cache[bom] = ""
-        comp["stock_qty"] = cache[bom]
+                cache[bom] = {"total": 0, "base": 0, "analogs": []}
+        info = cache[bom]
+        comp["stock_qty"] = info.get("total", 0)
+        comp["stock_analogs"] = info.get("analogs", [])
 
 
 # ==============================================================================
