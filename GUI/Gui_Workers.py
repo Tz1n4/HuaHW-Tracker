@@ -339,3 +339,41 @@ class BatchWorker(QThread):
         except Exception as e:
             self.log_signal.emit(f"Critical error: {e}")
             self.finished_signal.emit(False, str(e), "")
+            
+class ZIPRecheckWorker(QThread):
+    """Воркер для перерасчёта ЗИП-отчёта по CRM2."""
+
+    log_signal = pyqtSignal(str)
+    progress_signal = pyqtSignal(str, int)
+    finished_signal = pyqtSignal(bool, str, str)  # success, message, output_path
+
+    def __init__(self, file_path, checker):
+        super().__init__()
+        self.file_path = file_path
+        self.checker = checker
+
+    def run(self):
+        try:
+            from Core.Core_Export_Excel.Core_Export_Excel_Recheck import recheck_zip_file
+
+            def progress_callback(text, percent):
+                self.progress_signal.emit(text, percent)
+
+            result = recheck_zip_file(
+                self.file_path,
+                self.checker,
+                progress_callback=progress_callback,
+            )
+
+            if result.get("ok"):
+                out = result.get("output_path", "")
+                self.log_signal.emit(f"Перерасчёт завершён: {out}")
+                self.finished_signal.emit(True, "Перерасчёт завершён", out)
+            else:
+                err = result.get("error", "Неизвестная ошибка")
+                self.log_signal.emit(f"Ошибка: {err}")
+                self.finished_signal.emit(False, err, "")
+        except Exception as e:
+            self.log_signal.emit(f"Critical error: {e}")
+            self.finished_signal.emit(False, str(e), "")            
+            

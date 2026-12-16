@@ -969,6 +969,10 @@ class HuaHWTrackerGUI(QMainWindow):
         file_menu.addAction(act_exit)
 
         tools_menu = menubar.addMenu(tr("menu_tools"))
+        
+        act_zip_recheck = QAction(tr("menu_zip_recheck"), self)
+        act_zip_recheck.triggered.connect(self.show_zip_recheck)
+        tools_menu.addAction(act_zip_recheck)
 
         act_detailed = QAction(tr("menu_detailed_analysis"), self)
         act_detailed.setShortcut(QKeySequence("Ctrl+D"))
@@ -1100,3 +1104,8 @@ class HuaHWTrackerGUI(QMainWindow):
     def show_about(self):
         text = trf("about_text", name=PARSER_NAME, version=PARSER_VERSION)
         QMessageBox.about(self, tr("about_title"), text)
+        
+    def show_zip_recheck(self):
+        from GUI.GUI_Dialogs.GUI_Dialog_ZIP_Recheck import ZIPRecheckDialog
+        dlg = ZIPRecheckDialog(self)
+        dlg.exec()

@@ -73,6 +73,7 @@ def run_checks(test_file=None):
         "Core_Export_Excel": {
             "Core/Core_Export_Excel/Core_Export_Excel_ZIP.py": "Core_Export_Excel_ZIP",
             "Core/Core_Export_Excel/Core_Export_Excel_Details.py": "Core_Export_Excel_Details",
+            "Core/Core_Export_Excel/Core_Export_Excel_Recheck.py": "Core_Export_Excel_Recheck",
         },
         "GUI": {
             "GUI/GUI_App.py": "GUI_App",
@@ -84,6 +85,7 @@ def run_checks(test_file=None):
         "GUI_Dialogs": {
             "GUI/GUI_Dialogs/GUI_Dialog_Detailed_Analysis.py": "GUI_Dialog_Detailed_Analysis",
             "GUI/GUI_Dialogs/GUI_Dialog_Customer.py": "GUI_Dialog_Customer",
+            "GUI/GUI_Dialogs/GUI_Dialog_ZIP_Recheck.py": "GUI_Dialog_ZIP_Recheck",
         },
         "GUI_Details_Tabs": {
             "GUI/GUI_Vendors_Details_Tabs/GUI_Vendors_Details_Base_Tab.py": "GUI_Vendors_Details_Base_Tab",

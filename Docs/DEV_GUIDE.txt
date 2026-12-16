@@ -1,7 +1,7 @@
 ================================================================
   UniHW-Parser
   РУКОВОДСТВО РАЗРАБОТЧИКА
-  Версия 1.0.0
+  Версия 1.1.0
 ================================================================
 
 НАЗНАЧЕНИЕ
@@ -29,6 +29,7 @@ Core/
   Core_Export_Excel/
     Core_Export_Excel_ZIP.py         — генератор ЗИП-отчёта
     Core_Export_Excel_Details.py     — генератор детального отчёта
+    Core_Export_Excel_Recheck.py     — перерасчёт ЗИП по CRM2 (логика)
     Export_Excel_Templates/          — шаблоны .xlsx
   (Core_OCR.py — обёртка над OCR-библиотекой, когда появится)
 
@@ -47,11 +48,12 @@ GUI/
   GUI_App.py                         — главное окно
   GUI_Main.py                        — запуск GUI
   GUI_Settings.py                    — настройки (разделы слева, Self-test)
-  GUI_Workers.py                     — фоновые потоки
+  GUI_Workers.py                     — фоновые потоки (QuickScan/Single/Batch/ZIPRecheck)
   GUI_Styles.py                      — стили
   GUI_Dialogs/
     GUI_Dialog_Customer.py
     GUI_Dialog_Detailed_Analysis.py
+    GUI_Dialog_ZIP_Recheck.py        — окно «Перерасчёт ЗИП по CRM2»
   GUI_Vendors_Details_Tabs/
     GUI_Vendors_Details_Base_Tab.py  — базовый класс вкладки
     GUI_Vendors_Details_Registry.py  — реестр вкладок по вендорам
@@ -161,6 +163,26 @@ desc и т.д.).
 - При использовании OCR несколькими вендорами Core_OCR общий.
 
 
+ПЕРЕРАСЧЁТ ЗИП ПО CRM2
+----------------------------------------------------------------
+
+Логика:  Core/Core_Export_Excel/Core_Export_Excel_Recheck.py
+  - inspect_zip_file(file_path) — лёгкое чтение, проверка формы,
+    список систем + customer (B2).
+  - recheck_zip_file(file_path, checker, progress_callback=None) —
+    проход по дочерним строкам (M), Q/R/S/N, сохранение в
+    {имя}_перерасчёт_{timestamp}.xlsx.
+  - _find_zip_sheet(wb) — первый лист, проходящий проверку
+    заголовков A–T (по ключевым словам); имя листа не важно.
+  - _is_root_row: приоритет M → A → цвет (fallback).
+
+GUI:     GUI/GUI_Dialogs/GUI_Dialog_ZIP_Recheck.py
+         GUI/GUI_Workers.py → ZIPRecheckWorker
+
+Локали:  zip_recheck_*, col_vendor
+Self-test: новые файлы добавлены в Utils_SelfTest.py
+
+
 АНТИПАТТЕРНЫ
 ----------------------------------------------------------------
 
@@ -182,7 +204,8 @@ desc и т.д.).
 [ ] Нет хардкода списков в GUI (через реестр).
 [ ] Импорты без циклов (GUI → Core → Vendors → Utils).
 [ ] Self-test обновлён.
-[ ] Проверен реальный сценарий (парсинг, экспорт, детальный анализ).
+[ ] Проверен реальный сценарий (парсинг, экспорт, детальный анализ,
+    перерасчёт).
 [ ] Нет секретов/кред в коде.
 [ ] Docs обновлены при необходимости.
 [ ] Версия (PARSER_VERSION) поднята, если релиз.
@@ -211,19 +234,21 @@ Claude и т.п.). Использовать в начале сессии.
 
 Ты — ИИ-ассистент, работающий с проектом UniHW-Parser (Python 3.12,
 PyQt6, openpyxl). Проект — парсер логов оборудования (Huawei Storage,
-в перспективе HPE), генерация Excel-отчётов по форме ЗИП и детальный
-анализ компонентов.
+в перспективе HPE), генерация Excel-отчётов по форме ЗИП, детальный
+анализ компонентов и перерасчёт ЗИП по CRM2.
 
 Архитектура:
 - Core/ — вендор-нейтральное ядро: Core_Aggregator (импорты),
   Core_Dispatcher (выбор парсера по vendor/version), Core_System_Info
   (шапка лога, detect_vendor/version), Core_CRM_Checker (OAuth2 CRM2),
-  Core_Export_Excel/ (ZIP и Details, шаблоны в Export_Excel_Templates/).
+  Core_Export_Excel/ (ZIP, Details, Recheck; шаблоны в
+  Export_Excel_Templates/).
 - Vendors/<Vendor>/ — всё вендор-специфичное: <Vendor>_Imports.py,
   <Vendor>_ZIP_Parsers/, <Vendor>_Details_Parsers/.
 - GUI/ — PyQt6: GUI_App, GUI_Settings (левое меню разделов + Self-test),
-  GUI_Workers, GUI_Dialogs, GUI_Vendors_Details_Tabs/ (вкладки по
-  вендорам + GUI_Vendors_Details_Registry).
+  GUI_Workers, GUI_Dialogs (в т.ч. GUI_Dialog_ZIP_Recheck),
+  GUI_Vendors_Details_Tabs/ (вкладки по вендорам +
+  GUI_Vendors_Details_Registry).
 - Utils/ — константы, локаль (RU/EN), regex/санитизация, settings,
   self-test.
 
