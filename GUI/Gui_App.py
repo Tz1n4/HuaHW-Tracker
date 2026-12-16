@@ -1009,6 +1009,10 @@ class HuaHWTrackerGUI(QMainWindow):
             links_menu.addAction(act_link)
 
         help_menu.addSeparator()
+        
+        act_check_updates = QAction(tr("menu_check_updates"), self)
+        act_check_updates.triggered.connect(self.check_updates)
+        help_menu.addAction(act_check_updates)
 
         act_about = QAction(tr("menu_about"), self)
         act_about.triggered.connect(self.show_about)
@@ -1104,6 +1108,48 @@ class HuaHWTrackerGUI(QMainWindow):
     def show_about(self):
         text = trf("about_text", name=PARSER_NAME, version=PARSER_VERSION)
         QMessageBox.about(self, tr("about_title"), text)
+        
+    def check_updates(self):
+        from Core.Core_Update_Checker import check_for_update
+
+        self.status_bar.showMessage(tr("update_checking"), 3000)
+        QApplication.processEvents()
+
+        res = check_for_update(PARSER_VERSION)
+
+        if res.get("error"):
+            QMessageBox.warning(
+                self,
+                tr("update_error_title"),
+                trf("update_error_text", e=res["error"])
+            )
+            return
+
+        if not res.get("available"):
+            QMessageBox.information(
+                self,
+                tr("update_uptodate_title"),
+                trf("update_uptodate_text", version=PARSER_VERSION, latest=res.get("latest", ""))
+            )
+            return
+
+        # Доступна новая версия
+        msg = QMessageBox(self)
+        msg.setIcon(QMessageBox.Icon.Information)
+        msg.setWindowTitle(tr("update_available_title"))
+        msg.setText(
+            trf("update_available_text", current=PARSER_VERSION, latest=res.get("latest", ""))
+        )
+
+        open_btn = None
+        if res.get("url"):
+            open_btn = msg.addButton(tr("update_open_release"), QMessageBox.ButtonRole.ActionRole)
+
+        msg.addButton(tr("ok"), QMessageBox.ButtonRole.AcceptRole)
+        msg.exec()
+
+        if open_btn is not None and msg.clickedButton() == open_btn:
+            self._open_url(res["url"])        
         
     def show_zip_recheck(self):
         from GUI.GUI_Dialogs.GUI_Dialog_ZIP_Recheck import ZIPRecheckDialog

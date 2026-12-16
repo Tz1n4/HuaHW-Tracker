@@ -384,7 +384,19 @@ STRINGS = {
         "col_vendor":                   "Vendor",         
         "zip_recheck_customer_label":         "Customer in CRM2:",
         "zip_recheck_customer_not_specified": "Not specified",        
-        "zip_recheck_units_label":   "Equipment units: {n}",        
+        "zip_recheck_units_label":   "Equipment units: {n}",      
+
+        # --- Check Updates --- 
+        "menu_check_updates":       "Check for Updates...",
+        "update_checking":          "Checking for updates...",
+        "update_error_title":       "Update check",
+        "update_error_text":        "Failed to check for updates:\n{e}",
+        "update_uptodate_title":    "No updates",
+        "update_uptodate_text":     "You are using the latest version ({version}). Latest release: {latest}.",
+        "update_available_title":   "Update available",
+        "update_available_text":    "A new version is available.\n\nCurrent: {current}\nLatest:  {latest}",
+        "update_open_release":      "Open release page",
+        
     },
 
     # ==========================================================================
@@ -724,6 +736,18 @@ STRINGS = {
         "zip_recheck_customer_label":         "Заказчик в CRM2:",
         "zip_recheck_customer_not_specified": "Не указан",        
         "zip_recheck_units_label":   "Количество единиц оборудования: {n}",        
+        
+         # --- Check Updates ---        
+        "menu_check_updates":       "Проверить обновления...",
+        "update_checking":          "Проверка обновлений...",
+        "update_error_title":       "Проверка обновлений",
+        "update_error_text":        "Не удалось проверить обновления:\n{e}",
+        "update_uptodate_title":    "Обновлений нет",
+        "update_uptodate_text":     "У вас последняя версия ({version}). Последний релиз: {latest}.",
+        "update_available_title":   "Доступно обновление",
+        "update_available_text":    "Доступна новая версия.\n\nТекущая: {current}\nПоследняя: {latest}",
+        "update_open_release":      "Открыть страницу релиза",
+        
     },
 }
 
