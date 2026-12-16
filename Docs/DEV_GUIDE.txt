@@ -1,0 +1,253 @@
+================================================================
+  UniHW-Parser
+  РУКОВОДСТВО РАЗРАБОТЧИКА
+  Версия 1.0.0
+================================================================
+
+НАЗНАЧЕНИЕ
+----------------------------------------------------------------
+
+Документ описывает архитектуру UniHW-Parser и правила добавления
+нового кода. Цель — сохранять модульность, вендор-нейтральность ядра
+и избегать монолитных файлов.
+
+Принцип:
+  Core        — общее ядро, не знает про конкретных вендоров.
+  Vendors     — всё вендор-специфичное.
+  GUI         — интерфейс.
+  Utils       — вспомогательное (вендор-нейтральное).
+
+
+СТРУКТУРА ПРОЕКТА
+----------------------------------------------------------------
+
+Core/
+  Core_Aggregator.py           — агрегатор импортов (PARSERS, Export, CRM)
+  Core_Dispatcher.py           — чтение файла → vendor/version → парсер
+  Core_System_Info.py          — parse_system_info, detect_vendor/version
+  Core_CRM_Checker.py          — интеграция с CRM2 (OAuth2)
+  Core_Export_Excel/
+    Core_Export_Excel_ZIP.py         — генератор ЗИП-отчёта
+    Core_Export_Excel_Details.py     — генератор детального отчёта
+    Export_Excel_Templates/          — шаблоны .xlsx
+  (Core_OCR.py — обёртка над OCR-библиотекой, когда появится)
+
+Vendors/
+  Huawei/
+    Huawei_Imports.py                — агрегатор импортов Huawei
+    Huawei_ZIP_Parsers/              — парсеры логов (V3/V5/V6)
+    Huawei_Details_Parsers/          — парсеры деталей (BBU, Controller, ...)
+  HPE/
+    HPE_Imports.py
+    HPE_Parsers/
+      HPE_ZIP_Parsers/
+      HPE_Details_Parsers/
+
+GUI/
+  GUI_App.py                         — главное окно
+  GUI_Main.py                        — запуск GUI
+  GUI_Settings.py                    — настройки (разделы слева, Self-test)
+  GUI_Workers.py                     — фоновые потоки
+  GUI_Styles.py                      — стили
+  GUI_Dialogs/
+    GUI_Dialog_Customer.py
+    GUI_Dialog_Detailed_Analysis.py
+  GUI_Vendors_Details_Tabs/
+    GUI_Vendors_Details_Base_Tab.py  — базовый класс вкладки
+    GUI_Vendors_Details_Registry.py  — реестр вкладок по вендорам
+    GUI_Huawei_Details_Tabs/GUI_Huawei_Storage/...
+    GUI_HPE_Details_Tabs/...         — когда появится
+
+Utils/
+  Utils_Constants.py                 — колонки, категории, формулы
+  Utils_Locale.py                    — локализация RU/EN
+  Utils_Regex_Helpers.py             — regex, санитизация
+  Utils_SelfTest.py                  — run_checks
+  Utils_System.py                    — открытие файлов/URL
+  Utils_Settings.py                  — Settings.ini (в обход QSettings)
+
+
+ПРАВИЛА РАЗДЕЛЕНИЯ
+----------------------------------------------------------------
+
+1. Core/ — только вендор-нейтральное: диспетчеризация, определение
+   вендора/версии, экспорт, CRM, агрегатор. Имён вендоров и специфики
+   логов (Product Model и т.п.) здесь быть не должно.
+
+2. Vendors/<Vendor>/ — всё, что знает про вендора: парсеры логов,
+   парсеры деталей, вендорские константы, обёртки OCR, агрегатор
+   <Vendor>_Imports.py.
+
+3. GUI/ — интерфейс. Вкладки детального анализа по вендорам — в
+   GUI_Vendors_Details_Tabs/GUI_<Vendor>_Details_Tabs/. Списки
+   компонентов и вкладок в GUI_App/GUI_Dialogs не хардкодить — брать
+   из GUI_Vendors_Details_Registry.
+
+4. Utils/ — вспомогательное, вендор-нейтральное.
+
+5. Один файл — одна ответственность. Если файл разрастается (>300–400
+   строк) — разбивать.
+
+
+КОНТРАКТЫ ДАННЫХ
+----------------------------------------------------------------
+
+sys_info (parse_system_info):
+    {
+      "vendor":   str,   # "huawei" / "hpe" / "unknown"
+      "name":     str,
+      "serial":   str,
+      "model":    str,
+      "version":  str,   # "V6"/"V5"/"V3" и т.п.
+      "fw":       str,
+      "location": str,
+    }
+
+component:
+    {
+      "id":   str,   # уникальный ID (например, "CTE0.0", "0A")
+      "name": str,   # Description или заглушка
+      "type": str,   # Controller, Disk, BBU, ...
+      "bom":  str,   # Part Number (Item) или fallback
+      # опционально:
+      "stock_qty":     int,
+      "stock_analogs": [{"part_number": str, "qty": int}, ...],
+    }
+
+Парсер:
+    __init__(content, sys_info)
+    parse_all(progress_callback=None) -> list[component]
+
+Детальный парсер возвращает список словарей с полями, которые
+ожидает соответствующая вкладка (id, health, running, barcode, item,
+desc и т.д.).
+
+
+КАК ДОБАВИТЬ НОВЫЙ ВЕНДОР (пример: HPE)
+----------------------------------------------------------------
+
+1. Создать Vendors/HPE/ (если нет).
+2. Создать HPE_Imports.py:
+     from Vendors.HPE.HPE_Parsers.HPE_ZIP_Parsers... import ...
+     PARSERS = {"iLO5": ..., ...}
+     (DETAILS_TABS / ALL_COMPONENTS — если нужны вкладки)
+3. Создать парсеры в Vendors/HPE/HPE_Parsers/... — по файлу на
+   версию/тип.
+4. Core/Core_System_Info.py: добавить detect_vendor (маркеры HPE/iLO)
+   и _parse_hpe_system_info.
+5. Core/Core_Aggregator.py: добавить
+     from Vendors.HPE.HPE_Imports import PARSERS as HPE_PARSERS
+     PARSERS["hpe"] = HPE_PARSERS
+6. Core/Core_Dispatcher.py: не менять (выбор по vendor/version);
+   проверить, что version определяется или задаётся ("iLO5"/"OCR").
+7. Если нужен детальный анализ HPE:
+   - вкладки в GUI_Vendors_Details_Tabs/GUI_HPE_Details_Tabs/...
+   - реестр: GUI_Vendors_Details_Registry.py — добавить "hpe".
+8. Utils_SelfTest.py: добавить новые файлы в files_structure.
+9. Обновить Docs (CHANGELOG/USER_GUIDE/DEV_GUIDE).
+10. Прогнать Self-test и реальный сценарий.
+
+
+КАК ДОБАВИТЬ OCR
+----------------------------------------------------------------
+
+- Core/Core_OCR.py — обёртка над библиотекой (Tesseract/EasyOCR/PaddleOCR):
+  инициализация, извлечение текста/данных, предобработка, ошибки.
+  Вендор-нейтрально.
+- Vendors/<Vendor>/.../<Vendor>_OCR_Parser.py — вызов Core_OCR,
+  регулярки и маппинг вендора в унифицированный component.
+- Core_Dispatcher — ветка: вход-изображение/папка изображений и
+  vendor == "hpe" → HPE_OCR_Parser (либо version = "OCR").
+- При использовании OCR несколькими вендорами Core_OCR общий.
+
+
+АНТИПАТТЕРНЫ
+----------------------------------------------------------------
+
+- Вендор-специфика в Core/.
+- Хардкод списков компонентов/вкладок в GUI.
+- Монолитные парсеры на все версии/вендоры.
+- Импорт GUI из Core/Vendors (направление: GUI → Core → Vendors → Utils).
+- Креды/секреты в коде и репозитории.
+- Дублирование общей логики (санитизация, regex, пути) вместо Utils/.
+- Изменение контракта sys_info/component без обновления парсеров
+  и экспортёров.
+
+
+ЧЕК-ЛИСТ ПЕРЕД КОММИТОМ
+----------------------------------------------------------------
+
+[ ] Файлы в правильной папке (Core/Vendors/GUI/Utils).
+[ ] Нет вендор-специфики в Core/.
+[ ] Нет хардкода списков в GUI (через реестр).
+[ ] Импорты без циклов (GUI → Core → Vendors → Utils).
+[ ] Self-test обновлён.
+[ ] Проверен реальный сценарий (парсинг, экспорт, детальный анализ).
+[ ] Нет секретов/кред в коде.
+[ ] Docs обновлены при необходимости.
+[ ] Версия (PARSER_VERSION) поднята, если релиз.
+
+
+ПРИМЕР: НОВЫЙ ПАРСЕР HUAWEI V7 (условно)
+----------------------------------------------------------------
+
+1. Vendors/Huawei/Huawei_ZIP_Parsers/Huawei_ZIP_Parser_Storage_V7.py
+   — класс V7Parser с parse_all().
+2. Vendors/Huawei/Huawei_Imports.py:
+     from ...V7 import V7Parser
+     PARSERS["V7"] = V7Parser
+3. Core/Core_System_Info.py — detect_version: правило для V7.
+4. Utils_SelfTest.py — путь к файлу в files_structure.
+5. Проверить на реальном логе, Self-test, экспорт.
+
+
+ПРОМПТ ДЛЯ ИИ-АГЕНТА
+----------------------------------------------------------------
+
+Ниже — вводный промпт для ИИ-ассистента (Harness, Copilot, ChatGPT,
+Claude и т.п.). Использовать в начале сессии.
+
+---- НАЧАЛО ПРОМПТА ----
+
+Ты — ИИ-ассистент, работающий с проектом UniHW-Parser (Python 3.12,
+PyQt6, openpyxl). Проект — парсер логов оборудования (Huawei Storage,
+в перспективе HPE), генерация Excel-отчётов по форме ЗИП и детальный
+анализ компонентов.
+
+Архитектура:
+- Core/ — вендор-нейтральное ядро: Core_Aggregator (импорты),
+  Core_Dispatcher (выбор парсера по vendor/version), Core_System_Info
+  (шапка лога, detect_vendor/version), Core_CRM_Checker (OAuth2 CRM2),
+  Core_Export_Excel/ (ZIP и Details, шаблоны в Export_Excel_Templates/).
+- Vendors/<Vendor>/ — всё вендор-специфичное: <Vendor>_Imports.py,
+  <Vendor>_ZIP_Parsers/, <Vendor>_Details_Parsers/.
+- GUI/ — PyQt6: GUI_App, GUI_Settings (левое меню разделов + Self-test),
+  GUI_Workers, GUI_Dialogs, GUI_Vendors_Details_Tabs/ (вкладки по
+  вендорам + GUI_Vendors_Details_Registry).
+- Utils/ — константы, локаль (RU/EN), regex/санитизация, settings,
+  self-test.
+
+Правила:
+1. Вендор-специфику не класть в Core/ — только в Vendors/<Vendor>/.
+2. Списки компонентов/вкладок в GUI — только через
+   GUI_Vendors_Details_Registry.
+3. Один файл — одна ответственность; парсеры разбивать по версиям/типам.
+4. Направление зависимостей: GUI → Core → Vendors → Utils.
+5. Контракты:
+   sys_info = {vendor, name, serial, model, version, fw, location}
+   component = {id, name, type, bom} (+ stock_qty, stock_analogs)
+   Парсер: __init__(content, sys_info); parse_all(progress_callback=None).
+6. Секреты/креды — только Settings.ini или env.
+7. При добавлении файлов — обновлять Utils_SelfTest и Docs.
+8. Перед изменением — проверять, не ломает ли Huawei-часть; после —
+   Self-test и реальный сценарий.
+9. Стиль: PEP8, докстринги модулей/классов, локализация UI через
+   tr/trf; строки-данные отчёта (TEXT_*, категории) не переводить.
+10. Новый вендор/парсер/OCR — по разделам DEV_GUIDE.
+
+Если не уверен:
+- Сначала предложить план (файлы, импорты, риски), потом код.
+- Не переписывать существующие файлы целиком без необходимости.
+- При изменении контракта — перечислить все места для обновления.
+
+---- КОНЕЦ ПРОМПТА ----

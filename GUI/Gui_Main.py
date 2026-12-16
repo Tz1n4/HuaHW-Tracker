@@ -1,26 +1,25 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Gui_Main.py — запуск GUI-приложения.
+GUI_Main.py — запуск GUI-приложения.
 """
 
 import os
 import sys
 
 _SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
-if _SCRIPT_DIR not in sys.path:
-    sys.path.insert(0, _SCRIPT_DIR)
+_PROJECT_ROOT = os.path.dirname(_SCRIPT_DIR)
+
+if _PROJECT_ROOT not in sys.path:
+    sys.path.insert(0, _PROJECT_ROOT)
 
 from PyQt6.QtWidgets import QApplication
 from PyQt6.QtCore import QSettings
 
-from GUI.Gui_App import HuaHWTrackerGUI  # <--- ИМПОРТИРУЕМ НОВОЕ ИМЯ
+from GUI.GUI_App import HuaHWTrackerGUI
 from Utils.Utils_Locale import set_language, DEFAULT_LANGUAGE
 
-_SETTINGS_PATH = os.path.join(
-    os.path.dirname(_SCRIPT_DIR), 
-    "Settings.ini"
-)
+_SETTINGS_PATH = os.path.join(_PROJECT_ROOT, "Settings.ini")
 
 
 def gui_main():
@@ -39,11 +38,12 @@ def gui_main():
 
     set_language(lang)
 
-    window = HuaHWTrackerGUI() # <--- СОЗДАЕМ ОКНО С НОВЫМ ИМЕНЕМ
+    window = HuaHWTrackerGUI()
     window.show()
 
     app.aboutToQuit.connect(window.save_settings_on_quit)
     return app.exec()
-    
+
+
 if __name__ == "__main__":
     sys.exit(gui_main())

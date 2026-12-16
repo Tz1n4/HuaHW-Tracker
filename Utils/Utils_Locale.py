@@ -85,7 +85,7 @@ STRINGS = {
         "label_log_folder":     "Log Folder:",
         "placeholder_file":     "Select log file (.txt)...",
         "placeholder_folder":   "Select folder with .txt logs...",
-        
+
         # --- Выпадающий список режимов ---
         "combo_mode_single": "One file (Storage config file)",
         "combo_mode_batch": "Folder with files (Storage config file)",
@@ -111,6 +111,7 @@ STRINGS = {
         # --- Меню ---
         "menu_file":            "&File",
         "menu_tools":           "&Tools",
+        "menu_options":         "&Options",
         "menu_help":            "&Help",
         "menu_open_file":       "Open Log File...",
         "menu_open_folder":     "Open Folder...",
@@ -204,8 +205,9 @@ STRINGS = {
         "settings_select_default_folder": "Select Default Folder",
         "settings_select_export_folder":  "Select Default Export Folder",
         "settings_restart_title":         "Language changed",
-        "settings_restart_text":          "The interface language will change after restarting the application.\n\nRestart now?",
-
+        "settings_restart_text":          "The interface language will change after restarting the application.\n\nRestart now?",    
+        "settings_selftest":    "Self-test",
+      
         # --- Окно Customer / Project ---
         "cust_dialog_title":    "Customer & Project",
         "cust_dialog_header":   "Enter customer and project info",
@@ -217,6 +219,26 @@ STRINGS = {
         "cust_continue":        "Continue",
         "settings_ask_customer": "Ask for Customer / Project before run",
 
+        # --- CRM2 API ---
+        "err_crm_no_connection":      "CRM2 connection is not available. Stock reconciliation will not be performed.",
+        "crm_box":                    "CRM2 API",
+        "crm_enabled":                "Use CRM2 (fill Q column by Ready/REF statuses)",
+        "crm_label_login":            "Login in CRM2:",
+        "crm_label_secret":           "Integration key:",
+        "crm_ph_login":               "CRM user login",
+        "crm_ph_secret":              "integration key",
+        "crm_btn_test":               "Test connection",
+        "crm_test_need_creds":        "Please fill in login and integration key.",
+        "crm_test_in_progress":       "Checking connection...",
+        "crm_test_no_secret":         "Integration key (client_secret) is not set",
+        "crm_test_no_login":          "Login (X-Hostco-User) is not set",
+        "crm_test_auth_failed":       "Authorization failed: {e}",
+        "crm_test_request_failed":    "Request error: {e}",
+        "crm_test_http_error":        "API returned HTTP {code}",
+        "crm_test_ok":                "OK. Token received ({token_len} chars), statuses: {status_count}.",
+        "crm_test_ready":             "Ready='{name}'",
+        "crm_test_ref":               "REF='{name}'",
+
         # --- Окно «Детальный анализ оборудования» ---
         "detailed_analysis_title":       "Detailed Equipment Analysis",
         "detailed_analysis_placeholder": "This section is under development. The analysis logic will be added here.",
@@ -224,11 +246,46 @@ STRINGS = {
         "analysis_folder":               "folder",
         "analysis_file":                 "file",
 
+        # --- Detailed Analysis (UI) ---
+        "da_window_title":             "Detailed Equipment Analysis",
+        "da_select_title":             "Select components",
+        "da_select_label":             "Check the components to analyze:",
+        "da_select_all":               "Select all",
+        "da_deselect_all":             "Deselect all",
+        "da_apply":                    "Apply",
+        "da_selected_object":          "Selected object:",
+        "da_params_group":             "Analysis parameters",
+        "da_select_components":        "Select components...",
+        "da_run_analysis":             "Run analysis",
+        "da_export_excel":             "📤 Export to Excel",
+        "da_open_result":              "📁 Open result",
+        "da_nothing_selected":         "<b>No components selected</b>",
+        "da_selected_summary":         "<b>Selected ({count}):</b> {list}",
+        "da_and_more":                 " and {n} more...",
+        "da_no_files":                 "No files to analyze.",
+        "da_tab_create_error":         "Failed to create tab {name}: {e}",
+        "da_no_logic":                 "Analysis logic for the selected components is not implemented yet.",
+        "da_export":                   "Export",
+        "da_no_export_data":           "No data to export. Run the analysis first.",
+        "da_result_not_ready":         "Result is not ready yet.",
+        "da_file_not_found":           "File not found:\n{path}",
+        "da_open_folder_failed":       "Failed to open folder:\n{path}",
+        "da_export_done_title":        "Export completed",
+        "da_export_done_text":         "File saved successfully:\n{path}",
+        "da_export_error":             "Export error",
+        "da_export_save_failed":       "Failed to save file:\n{e}",
+        "da_error":                    "Error",
+
         # --- Окно Self-test ---
         "selftest_title":       "Self-test",
         "selftest_result":      "Result: {ok} OK, {fail} FAIL",
         "selftest_copy":        "📋 Copy to clipboard",
         "selftest_status":      "Self-test: {ok} OK, {fail} FAIL",
+        "selftest_run_btn":     "Run Self-test",
+        "selftest_run_hint":    "Runs the built-in self-test",  
+        "selftest_col_param":   "Parameter",
+        "selftest_col_status":  "Status",
+        "selftest_col_value":   "Value / Address",        
 
         # --- About ---
         "about_title":          "About",
@@ -302,25 +359,6 @@ STRINGS = {
         "cli_selftest_module_missing":"Error: Utils_SelfTest module not found.",
         "cli_opened":           "Opened: {path}",
         "cli_err_open":         "Error: failed to open {what}: {e}",
-                # --- CRM2 ---
-        "err_crm_no_connection":      "CRM2 connection is not available. Stock reconciliation will not be performed.",
-        "crm_box":                    "CRM2 API",
-        "crm_enabled":                "Use CRM2 (fill Q column by Ready/REF statuses)",
-        "crm_label_login":            "Login in CRM2:",
-        "crm_label_secret":           "Integration key:",
-        "crm_ph_login":               "CRM user login",
-        "crm_ph_secret":              "integration key",
-        "crm_btn_test":               "Test connection",
-        "crm_test_need_creds":        "Please fill in login and integration key.",
-        "crm_test_in_progress":       "Checking connection...",
-        "crm_test_no_secret":         "Integration key (client_secret) is not set",
-        "crm_test_no_login":          "Login (X-Hostco-User) is not set",
-        "crm_test_auth_failed":       "Authorization failed: {e}",
-        "crm_test_request_failed":    "Request error: {e}",
-        "crm_test_http_error":        "API returned HTTP {code}",
-        "crm_test_ok":                "OK. Token received ({token_len} chars), statuses: {status_count}.",
-        "crm_test_ready":             "Ready='{name}'",
-        "crm_test_ref":               "REF='{name}'",
     },
 
     # ==========================================================================
@@ -360,7 +398,7 @@ STRINGS = {
         "label_log_folder":     "Папка с логами:",
         "placeholder_file":     "Выберите лог-файл (.txt)...",
         "placeholder_folder":   "Выберите папку с .txt логами...",
-        
+
         # --- Выпадающий список режимов ---
         "combo_mode_single": "Один файл (конфиг-файл СХД)",
         "combo_mode_batch": "Папка с файлами (конфиг-файл СХД)",
@@ -386,6 +424,7 @@ STRINGS = {
         # --- Меню ---
         "menu_file":            "&Файл",
         "menu_tools":           "&Инструменты",
+        "menu_options":         "&Опции",
         "menu_help":            "&Справка",
         "menu_open_file":       "Открыть лог-файл...",
         "menu_open_folder":     "Открыть папку...",
@@ -480,7 +519,8 @@ STRINGS = {
         "settings_select_export_folder":  "Выберите папку для экспорта",
         "settings_restart_title":         "Язык изменён",
         "settings_restart_text":          "Язык интерфейса изменится после перезапуска приложения.\n\nПерезапустить сейчас?",
-
+        "settings_selftest":    "Self-test",
+      
         # --- Окно Customer / Project ---
         "cust_dialog_title":    "Заказчик и Проект",
         "cust_dialog_header":   "Введите данные Заказчика и Проекта",
@@ -492,6 +532,26 @@ STRINGS = {
         "cust_continue":        "Продолжить",
         "settings_ask_customer": "Запрашивать Заказчика / Проект перед запуском",
 
+        # --- CRM2 API ---
+        "err_crm_no_connection":      "Соединение с CRM2 отсутствует. Сверка со складами не будет произведена.",
+        "crm_box":                    "CRM2 API",
+        "crm_enabled":                "Использовать CRM2 (заполнять колонку «Кол-во на складах» по статусам Ready/REF)",
+        "crm_label_login":            "Логин в CRM2:",
+        "crm_label_secret":           "Ключ интеграции:",
+        "crm_ph_login":               "логин пользователя CRM",
+        "crm_ph_secret":              "ключ интеграции",
+        "crm_btn_test":               "Тест подключения",
+        "crm_test_need_creds":        "Заполните логин и ключ интеграции.",
+        "crm_test_in_progress":       "Проверка подключения...",
+        "crm_test_no_secret":         "Не задан ключ интеграции (client_secret)",
+        "crm_test_no_login":          "Не задан логин (X-Hostco-User)",
+        "crm_test_auth_failed":       "Авторизация не удалась: {e}",
+        "crm_test_request_failed":    "Ошибка запроса: {e}",
+        "crm_test_http_error":        "API вернул HTTP {code}",
+        "crm_test_ok":                "OK. Токен получен ({token_len} симв.), статусов: {status_count}.",
+        "crm_test_ready":             "Ready='{name}'",
+        "crm_test_ref":               "REF='{name}'",
+
         # --- Окно «Детальный анализ оборудования» ---
         "detailed_analysis_title":       "Детальный анализ оборудования",
         "detailed_analysis_placeholder": "Раздел в разработке. Здесь будет отображаться детальная информация по оборудованию.",
@@ -499,11 +559,46 @@ STRINGS = {
         "analysis_folder":               "папка",
         "analysis_file":                 "файл",
 
+        # --- Detailed Analysis (UI) ---
+        "da_window_title":             "Детальный анализ оборудования",
+        "da_select_title":             "Выбор компонентов",
+        "da_select_label":             "Отметьте компоненты, которые нужно анализировать:",
+        "da_select_all":               "Выбрать все",
+        "da_deselect_all":             "Снять все",
+        "da_apply":                    "Применить",
+        "da_selected_object":          "Выбранный объект:",
+        "da_params_group":             "Параметры анализа",
+        "da_select_components":        "Выбрать компоненты...",
+        "da_run_analysis":             "Запустить анализ",
+        "da_export_excel":             "📤 Экспорт в Excel",
+        "da_open_result":              "📁 Открыть результат",
+        "da_nothing_selected":         "<b>Компоненты не выбраны</b>",
+        "da_selected_summary":         "<b>Выбрано ({count}):</b> {list}",
+        "da_and_more":                 " и еще {n}...",
+        "da_no_files":                 "Нет файлов для анализа.",
+        "da_tab_create_error":         "Не удалось создать вкладку {name}: {e}",
+        "da_no_logic":                 "Логика анализа для выбранных компонентов пока не написана.",
+        "da_export":                   "Экспорт",
+        "da_no_export_data":           "Нет данных для экспорта. Сначала запустите анализ.",
+        "da_result_not_ready":         "Результат ещё не готов.",
+        "da_file_not_found":           "Файл не найден:\n{path}",
+        "da_open_folder_failed":       "Не удалось открыть папку:\n{path}",
+        "da_export_done_title":        "Экспорт завершён",
+        "da_export_done_text":         "Файл успешно сохранён:\n{path}",
+        "da_export_error":             "Ошибка экспорта",
+        "da_export_save_failed":       "Не удалось сохранить файл:\n{e}",
+        "da_error":                    "Ошибка",
+
         # --- Окно Self-test ---
         "selftest_title":       "Self-test",
         "selftest_result":      "Результат: {ok} OK, {fail} FAIL",
         "selftest_copy":        "📋 Копировать в буфер",
         "selftest_status":      "Self-test: {ok} OK, {fail} FAIL",
+        "selftest_run_btn":     "Запустить Self-test",
+        "selftest_run_hint":    "Запускает встроенный Self-test",
+        "selftest_col_param":   "Параметр",
+        "selftest_col_status":  "Статус",
+        "selftest_col_value":   "Значение / Адрес",        
 
         # --- About ---
         "about_title":          "О программе",
@@ -523,37 +618,37 @@ STRINGS = {
         "qs_title":             "Быстрый старт",
         "qs_header":            "{name} — Быстрый старт",
         "qs_step1":             "<b>1. Выберите режим</b>",
-        "qs_single_desc":       "<b>Один файл</b> — разобрать один .txt лог",
-        "qs_batch_desc":        "<b>Папка (пакетно)</b> — разобрать все .txt логи в папке и объединить в один Excel-отчёт",
+        "qs_single_desc":       "<b>Один файл</b> — обработать один .txt лог",
+        "qs_batch_desc":        "<b>Папка (пакетно)</b> — обработать все .txt логи в папке и объединить в один Excel-отчёт",
         "qs_step2":             "<b>2. Выберите путь</b> — нажмите Обзор или перетащите файл/папку.",
         "qs_step3":             "<b>3. Нажмите Запустить</b> — Excel-отчёт (форма ЗИП) будет создан рядом с логом (или в папке в пакетном режиме).",
-        "qs_step4":             "<b>4. Открыть папку с результатом</b> — перейти к месту сохранения отчёта.",
+        "qs_step4":             "<b>4. Открыть папку с результатом</b> — переход к месту сохранения отчёта.",
         "qs_supported":         "<b>Поддерживаемые системы:</b>",
-        "qs_troubleshooting":   "<b>Решение проблем:</b> если у компонента написано <i>\"Описание отсутствует, требуется проверка в Spare Query\"</i>, значит блок Elabel для этого компонента пуст в логе — проверьте вручную в Spare Query.",
-        "qs_footer":            "<b>F5</b> — Self-test, <b>F1</b> — снова открыть это окно.",
+        "qs_troubleshooting":   "<b>Решение проблем:</b> если у компонента указано <i>\"Описание отсутствует, требуется проверка в Spare Query\"</i>, значит блок Elabel для этого компонента в логе пуст — проверьте вручную в Spare Query.",
+        "qs_footer":            "Нажмите <b>F5</b> для Self-test, <b>F1</b> чтобы открыть это окно снова.",
 
         # --- CLI ---
         "cli_usage_title":      "Использование:",
         "cli_usage_gui":        "  python Main.py                       → запуск GUI",
-        "cli_usage_single":     "  python Main.py log.txt               → один файл",
-        "cli_usage_batch":      "  python Main.py C:\\Logs               → все .txt в папке",
+        "cli_usage_single":     "  python Main.py log.txt               → одиночный режим (один файл)",
+        "cli_usage_batch":      "  python Main.py C:\\Logs               → пакетный режим (папка)",
         "cli_usage_batch_force":"  python Main.py --batch C:\\Logs       → принудительный пакетный режим",
         "cli_usage_options_title": "Опции:",
-        "cli_usage_customer":   '  --customer "Название"                → Заказчик в CRM2 (колонка B)',
-        "cli_usage_project":    '  --project "Название"                 → Проект CRM2 (колонка C)',
+        "cli_usage_customer":   '  --customer "Name"                    → Заказчик (CRM2, колонка B)',
+        "cli_usage_project":    '  --project "Name"                     → Проект  (CRM2, колонка C)',
         "cli_customer":         "Заказчик:   {customer}",
         "cli_project":          "Проект:     {project}",
         "cli_err_missing_value":"Ошибка: {flag} требует значение.",
         "cli_special_title":    "Специальные команды:",
-        "cli_help":             "  python Main.py --help, -h            → эта справка",
+        "cli_help":             "  python Main.py --help, -h            → показать эту справку",
         "cli_readme":           "  python Main.py --readme              → открыть README.txt",
         "cli_selftest":         "  python Main.py --selftest            → Self-test в консоли",
         "cli_changelog":        "  python Main.py --changelog           → открыть CHANGELOG.txt",
         "cli_err_no_path":      "Ошибка: путь не указан.",
         "cli_err_path_not_found":"Ошибка: путь не найден: {path}",
-        "cli_err_batch_needs_dir":"Ошибка: --batch требует папку, получен файл: {path}",
-        "cli_err_not_folder":   "Ошибка: не папка: {path}",
-        "cli_err_no_txt":       "Ошибка: .txt файлы не найдены в {path}",
+        "cli_err_batch_needs_dir":"Ошибка: --batch требует папку, передан файл: {path}",
+        "cli_err_not_folder":   "Ошибка: это не папка: {path}",
+        "cli_err_no_txt":       "Ошибка: в {path} не найдено .txt файлов",
         "cli_warn_not_txt":     "Предупреждение: файл не похож на .txt: {path}",
         "cli_warn_unexpected":  "Предупреждение: лишний аргумент проигнорирован: {arg}",
         "cli_reading_file":     "Чтение файла: {path}",
@@ -561,61 +656,39 @@ STRINGS = {
         "cli_model":            "Модель:     {model}",
         "cli_serial":           "Серийник:   {serial}",
         "cli_version":          "Версия:     {version}",
-        "cli_components":       "Компоненты: {n}",
+        "cli_components":       "Компонентов: {n}",
         "cli_generating":       "Генерация Excel...",
         "cli_excel_created":    "Excel создан: {path}",
-        "cli_found_files":      "Найдено {n} .txt файл(ов) в папке",
+        "cli_found_files":      "Найдено {n} .txt файлов в папке",
         "cli_processing":       ">>> Обработка [{idx}/{total}]: {name}",
         "cli_ok":               "    OK: {name} ({n} компонентов)",
         "cli_skip":             "    ПРОПУСК: {e}",
-        "cli_no_success":       "Ошибка: ни один лог не разобран успешно ({n} ошибок).",
-        "cli_generating_batch": "Генерация общего Excel...",
-        "cli_parsed_summary":   "Разобрано: {ok}/{total}",
+        "cli_no_success":       "Ошибка: ни один лог не обработан успешно ({n} ошибок).",
+        "cli_generating_batch": "Генерация объединённого Excel...",
+        "cli_parsed_summary":   "Обработано: {ok}/{total}",
         "cli_errors_suffix":    ", ошибок: {n}",
         "cli_selftest_header":  "SELF-TEST",
         "cli_selftest_result":  "Результат: {ok} OK, {fail} FAIL",
         "cli_selftest_module_missing":"Ошибка: модуль Utils_SelfTest не найден.",
         "cli_opened":           "Открыто: {path}",
         "cli_err_open":         "Ошибка: не удалось открыть {what}: {e}",
-                # --- CRM2 ---
-        "err_crm_no_connection":      "Соединение с CRM2 отсутствует. Сверка со складами не будет произведена.",
-        "crm_box":                    "CRM2 API",
-        "crm_enabled":                "Использовать CRM2 (заполнять колонку «Кол-во на складах» по статусам Ready/REF)",
-        "crm_label_login":            "Логин в CRM2:",
-        "crm_label_secret":           "Ключ интеграции:",
-        "crm_ph_login":               "логин пользователя CRM",
-        "crm_ph_secret":              "ключ интеграции",
-        "crm_btn_test":               "Тест подключения",
-        "crm_test_need_creds":        "Заполните логин и ключ интеграции.",
-        "crm_test_in_progress":       "Проверка подключения...",
-        "crm_test_no_secret":         "Не задан ключ интеграции (client_secret)",
-        "crm_test_no_login":          "Не задан логин (X-Hostco-User)",
-        "crm_test_auth_failed":       "Авторизация не удалась: {e}",
-        "crm_test_request_failed":    "Ошибка запроса: {e}",
-        "crm_test_http_error":        "API вернул HTTP {code}",
-        "crm_test_ok":                "OK. Токен получен ({token_len} симв.), статусов: {status_count}.",
-        "crm_test_ready":             "Ready='{name}'",
-        "crm_test_ref":               "REF='{name}'",
     },
 }
 
 
 # ==============================================================================
-# API
+# ФУНКЦИИ ПЕРЕВОДА
 # ==============================================================================
 
 def tr(key: str) -> str:
-    """Простой перевод без подстановок."""
-    lang_dict = STRINGS.get(_current_lang, STRINGS[DEFAULT_LANGUAGE])
-    if key in lang_dict:
-        return lang_dict[key]
-    return STRINGS[DEFAULT_LANGUAGE].get(key, key)
+    """Возвращает строку по ключу для текущего языка. Если ключа нет — сам ключ."""
+    return STRINGS.get(_current_lang, {}).get(key, key)
 
 
 def trf(key: str, **kwargs) -> str:
-    """Перевод с подстановкой именованных аргументов через .format()."""
+    """Возвращает отформатированную строку по ключу. При ошибке форматирования — исходная."""
     template = tr(key)
     try:
         return template.format(**kwargs)
-    except (KeyError, IndexError):
+    except Exception:
         return template

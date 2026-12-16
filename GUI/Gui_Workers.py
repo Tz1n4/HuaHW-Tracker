@@ -127,8 +127,8 @@ class SingleWorker(QThread):
 
     def run(self):
         try:
-            from Core.Core_Base_Parser import HuaweiStorageParser
-            from Core.Core_Export_Excel import ExcelExporter
+            from Core.Core_Dispatcher import HuaweiStorageParser
+            from Core.Core_Export_Excel.Core_Export_Excel_ZIP import ExcelExporter
 
             def progress_callback(text, percent):
                 self.component_progress_signal.emit(text, percent)
@@ -222,8 +222,8 @@ class BatchWorker(QThread):
 
     def run(self):
         try:
-            from Core.Core_Base_Parser import HuaweiStorageParser
-            from Core.Core_Export_Excel import ExcelExporter
+            from Core.Core_Dispatcher import HuaweiStorageParser
+            from Core.Core_Export_Excel.Core_Export_Excel_ZIP import ExcelExporter
 
             if not os.path.isdir(self.folder_path):
                 self.finished_signal.emit(False, f"Not a folder: {self.folder_path}", "")

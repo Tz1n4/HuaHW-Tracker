@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""
-Main.py — точка входа парсера Huawei Storage.
+r"""
+Main.py — точка входа UniHW-Parser.
 
 Режимы работы:
 1. Без аргументов:
@@ -13,16 +13,16 @@ Main.py — точка входа парсера Huawei Storage.
     → парсит один лог, создаёт один Excel рядом с логом.
 
 3. Папка (batch-режим):
-    python Main.py C:\\Logs
+    python Main.py C:\Logs
     → парсит все .txt в папке, создаёт один общий Excel со всеми СХД.
 
 4. Принудительный batch:
-    python Main.py --batch C:\\Logs
-    → то же, что и п.3 (на случай, если папка без .txt в имени).
+    python Main.py --batch C:\Logs
+    → то же, что и п.3.
 
 5. Опции Заказчик / Проект (колонки B и C в Excel):
     python Main.py log.txt --customer "ПАО Ростелеком" --project "ЦОД-МСК-2026"
-    python Main.py C:\\Logs --customer "ПАО Ростелеком" --project "ЦОД-МСК-2026"
+    python Main.py C:\Logs --customer "ПАО Ростелеком" --project "ЦОД-МСК-2026"
 
 6. Специальные команды:
     python Main.py --help, -h      → справка
@@ -70,8 +70,8 @@ def _load_language():
 
 def run_single(log_path, customer="", project=""):
     """Парсит один лог-файл и сохраняет один Excel."""
-    from Core.Core_Base_Parser import HuaweiStorageParser
-    from Core.Core_Export_Excel import ExcelExporter
+    from Core.Core_Dispatcher import HuaweiStorageParser
+    from Core.Core_Export_Excel.Core_Export_Excel_ZIP import ExcelExporter
 
     print(trf("cli_reading_file", path=log_path))
 
@@ -113,8 +113,8 @@ def run_single(log_path, customer="", project=""):
 
 def run_batch(folder_path, customer="", project=""):
     """Парсит все .txt в папке и сохраняет один общий Excel."""
-    from Core.Core_Base_Parser import HuaweiStorageParser
-    from Export_Excel import ExcelExporter
+    from Core.Core_Dispatcher import HuaweiStorageParser
+    from Core.Core_Export_Excel.Core_Export_Excel_ZIP import ExcelExporter
 
     if not os.path.isdir(folder_path):
         print(trf("cli_err_not_folder", path=folder_path))
@@ -191,7 +191,7 @@ def run_batch(folder_path, customer="", project=""):
 
 def run_gui():
     """Запускает GUI."""
-    from GUI.Gui_Main import gui_main
+    from GUI.GUI_Main import gui_main
     return gui_main()
 
 
@@ -201,7 +201,7 @@ def run_gui():
 
 def open_readme():
     """Открывает README.txt в системном просмотрщике."""
-    readme_path = os.path.join(_SCRIPT_DIR, os.path.join("Docs", "README.txt"))
+    readme_path = os.path.join(_SCRIPT_DIR, "Docs", "README.txt")
 
     if not os.path.exists(readme_path):
         print(trf("cli_err_open", what="README.txt", e=readme_path))
@@ -217,7 +217,7 @@ def open_readme():
 
 def open_changelog():
     """Открывает CHANGELOG.txt в системном просмотрщике."""
-    path = os.path.join(_SCRIPT_DIR, os.path.join("Docs", "CHANGELOG.txt"))
+    path = os.path.join(_SCRIPT_DIR, "Docs", "CHANGELOG.txt")
 
     if not os.path.exists(path):
         print(trf("cli_err_open", what="CHANGELOG.txt", e=path))

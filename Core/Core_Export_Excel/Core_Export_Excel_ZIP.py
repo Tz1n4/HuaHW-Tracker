@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Core_Export_Excel.py — генерация Excel-отчёта по форме ЗИП.
+Core_Export_Excel_ZIP.py — генерация Excel-отчёта по форме ЗИП.
 
 Класс ExcelExporter:
-- берёт шаблон Core_Form.xlsx,
+- берёт шаблон Export_Excel_Template_ZIP.xlsx,
 - копирует его,
 - заполняет лист "ЗИП" данными из парсера,
 - сохраняет результат.
@@ -34,13 +34,14 @@ from Utils.Utils_Constants import (
     TYPE_TO_CATEGORY, ENCLOSURE_CTE_CATEGORY, ENCLOSURE_DAE_CATEGORY,
     TYPE_PRIORITY,
     TEXT_MEMORY, TEXT_SYSTEM_DISK, CATEGORY_SYSTEM_DISK, TEXT_SFP_NO_BOM_TEMPLATE,
-    OUTPUT_NAME_TEMPLATE, TIMESTAMP_FORMAT,
+    TIMESTAMP_FORMAT,
     DEFAULT_VENDOR, DEFAULT_QTY_ZIP,
     DELTA_FORMULA_TEMPLATE, BUY_FORMULA_TEMPLATE,
 )
 from Utils.Utils_Regex_Helpers import (
     extract_part_number_from_serial,
     sanitize_for_excel,
+    sanitize_for_filename,
 )
 
 
@@ -52,7 +53,7 @@ def _is_real_bom(value):
 
 
 class ExcelExporter:
-    """Формирует Excel-отчёт ЗИП по шаблону Core_Form.xlsx."""
+    """Формирует Excel-отчёт ЗИП по шаблону Export_Excel_Template_ZIP.xlsx."""
 
     def __init__(self, template_path=None):
         self.template_path = template_path or TEMPLATE_PATH
@@ -63,7 +64,7 @@ class ExcelExporter:
     # ПУБЛИЧНЫЙ API
     # --------------------------------------------------------------------------
 
-    def export_single(self, sys_info, components, output_dir, name_hint,
+    def export_single(self, sys_info, components, output_dir, name_hint="",
                       include_synthetic=True, customer="", project=""):
         """Один лог → один файл."""
         return self.export_batch(
@@ -75,12 +76,18 @@ class ExcelExporter:
             project=project,
         )
 
-    def export_batch(self, systems_data, output_dir, folder_name,
+    def export_batch(self, systems_data, output_dir, folder_name="",
                      include_synthetic=True, customer="", project=""):
         """N логов → 1 файл (N СХД внутри)."""
         timestamp = datetime.now().strftime(TIMESTAMP_FORMAT)
-        filename = OUTPUT_NAME_TEMPLATE.format(name=folder_name, timestamp=timestamp)
-        output_path = os.path.join(output_dir, filename)
+
+        base_name = f"ЗИП_{timestamp}.xlsx"
+        if project:
+            proj_clean = sanitize_for_filename(project)
+            if proj_clean:
+                base_name = f"{proj_clean}_{base_name}"
+
+        output_path = os.path.join(output_dir, base_name)
 
         shutil.copyfile(self.template_path, output_path)
 

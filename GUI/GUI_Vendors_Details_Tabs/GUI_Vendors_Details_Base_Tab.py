@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Gui_Details_Base_Tab.py — базовый каркас для вкладок детального анализа.
+GUI_Vendors_Details_Base_Tab.py — базовый каркас для вкладок детального анализа.
 Содержит таблицу, стили, логику подсветки критических значений.
 """
 
@@ -65,3 +65,7 @@ class BaseDetailsTab(QWidget):
         """Вызывается после заполнения данными."""
         self.table.resizeColumnsToContents()
         self.table.setSortingEnabled(True)
+
+    def get_export_data(self):
+        """Возвращает данные для экспорта. По умолчанию — пустой список."""
+        return []

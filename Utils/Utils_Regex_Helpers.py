@@ -1,109 +1,137 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Utils_Regex_Helpers.py — общие утилиты для работы со строками и regex.
-
-Содержит:
-- extract_label_fields: разбор блока Electronic Label (Description, BarCode, Item).
-- extract_part_number_from_serial: извлечение парт-номера оборудования из серийника.
-- extract_bom_from_serial: извлечение BOM из SN (правило Huawei: SN[2:10]).
-- make_name_from_label: Description или заглушка.
-- make_bom_from_label_or_serial: BOM из Elabel или из SN.
-- sanitize_for_excel: очистка строки для записи в Excel.
+Utils_Regex_Helpers.py — хелперы для регулярных выражений и санитизации.
 """
 
 import re
 
 
 # ==============================================================================
-# 1. РАЗБОР ELECTRONIC LABEL
+# САНИТИЗАЦИЯ ДЛЯ EXCEL (ячейки)
 # ==============================================================================
 
-def extract_label_fields(block_text):
-    """Извлекает поля из блока Electronic Label: Description, BarCode, Item."""
-    if not block_text:
-        return {"description": "N/A", "barcode": "N/A", "item": "N/A"}
-
-    desc_m = re.search(r'Description=(.+?)(?:\n|$)', block_text)
-    barcode_m = re.search(r'BarCode=(\S+)', block_text)
-    item_m = re.search(r'Item=(\S+)', block_text)
-
-    return {
-        "description": desc_m.group(1).strip() if desc_m else "N/A",
-        "barcode": barcode_m.group(1).strip() if barcode_m else "N/A",
-        "item": item_m.group(1).strip() if item_m else "N/A",
-    }
+def sanitize_for_excel(value):
+    """Удаляет непечатаемые символы, непригодные для записи в Excel."""
+    if value is None:
+        return ""
+    s = str(value)
+    # Удаляем control-символы, кроме \t \n \r (они в Excel допустимы в тексте)
+    s = re.sub(r'[\x00-\x08\x0B\x0C\x0E-\x1F]', '', s)
+    return s
 
 
 # ==============================================================================
-# 2. ИЗВЛЕЧЕНИЕ PART NUMBER ОБОРУДОВАНИЯ ИЗ СЕРИЙНИКА
+# САНИТИЗАЦИЯ ДЛЯ ИМЁН ФАЙЛОВ (Windows)
 # ==============================================================================
 
-def extract_part_number_from_serial(serial):
-    """
-    Извлекает part number оборудования из SN (8 символов с 3-й позиции).
-    Например: '2102350ABC10XX000001' → '02350ABC'.
-    """
-    if not serial or len(serial) < 10:
-        return "N/A"
-    return serial[2:10]
-
-
-# ==============================================================================
-# 3. САНИТИЗАЦИЯ ДЛЯ EXCEL
-# ==============================================================================
-
-_ILLEGAL_CHARS_RE = re.compile(r'[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]')
-
-_HTML_ESCAPE_MAP = {
-    "&amp;":  "&",
-    "&lt;":   "<",
-    "&gt;":   ">",
-    "&quot;": '"',
-    "&#39;":  "'",
-    "&apos;": "'",
+_WIN_FORBIDDEN = re.compile(r'[<>:"/\\|?*\x00-\x1F]')
+_WIN_RESERVED = {
+    "CON", "PRN", "AUX", "NUL",
+    *(f"COM{i}" for i in range(1, 10)),
+    *(f"LPT{i}" for i in range(1, 10)),
 }
 
 
-def sanitize_for_excel(value):
-    """Убирает управляющие символы и раскрывает HTML-escape."""
-    if value is None:
+def sanitize_for_filename(value, max_len=80):
+    """
+    Убирает символы, запрещённые в именах файлов Windows, и режет длину.
+    Пробелы/точки в конце обрезаются. Зарезервированные имена (CON, PRN, ...) — экранируются.
+    """
+    if not value:
         return ""
-    if not isinstance(value, str):
-        return value
 
-    value = _ILLEGAL_CHARS_RE.sub("", value)
-    for entity, char in _HTML_ESCAPE_MAP.items():
-        value = value.replace(entity, char)
-    return value
+    s = str(value)
+    s = _WIN_FORBIDDEN.sub("_", s)       # запрещённые → '_'
+    s = s.strip().rstrip(" .")           # пробелы/точки в конце
+    s = re.sub(r"\s+", " ", s)           # схлопнуть пробелы
+    s = s[:max_len].rstrip(" .")
+
+    if s.upper() in _WIN_RESERVED:
+        s = s + "_"
+
+    return s
 
 
 # ==============================================================================
-# 4. ДОПОЛНИТЕЛЬНЫЕ УТИЛИТЫ (для V3)
+# ИЗВЛЕЧЕНИЕ ПОЛЕЙ E-LABEL
+# ==============================================================================
+
+def extract_label_fields(block):
+    """
+    Извлекает Description / BarCode / Item из блока Electronic Label.
+    Возвращает dict с ключами description, barcode, item (значения "N/A" при отсутствии).
+    """
+    result = {"description": "N/A", "barcode": "N/A", "item": "N/A"}
+    if not block:
+        return result
+
+    m = re.search(r'Description\s*[:=]\s*(.+)', block)
+    if m:
+        result["description"] = m.group(1).strip()
+
+    m = re.search(r'BarCode\s*[:=]\s*(\S+)', block)
+    if m:
+        result["barcode"] = m.group(1).strip()
+
+    m = re.search(r'Item\s*[:=]\s*(\S+)', block)
+    if m:
+        result["item"] = m.group(1).strip()
+
+    return result
+
+
+# ==============================================================================
+# ИЗВЛЕЧЕНИЕ BOM ИЗ СЕРИЙНОГО НОМЕРА
 # ==============================================================================
 
 def extract_bom_from_serial(serial):
     """
-    Извлекает BOM из SN, если SN похож на серийник Huawei.
-    Правило: BOM = SN[2:10], если SN начинается с "21" или "03".
+    Пытается вытащить BOM из серийного номера (первые 8 символов после префикса).
+    Используется как fallback, если Item в Elabel отсутствует.
     """
-    if not serial or len(serial) < 10:
+    if not serial or serial == "N/A":
         return "N/A"
-    if serial[0:2] not in ("21", "03"):
-        return "N/A"
-    return serial[2:10]
+    s = str(serial).strip()
+    # Например, SN: 210235... → BOM: 021235... или фрагмент
+    # Здесь — упрощённо: если SN начинается с цифр и длина >= 10, берём срез.
+    if len(s) >= 10 and s[:6].isdigit():
+        return s[2:10]
+    return "N/A"
 
+
+# ==============================================================================
+# ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ ДЛЯ ПАРСЕРОВ
+# ==============================================================================
 
 def make_name_from_label(lbl, fallback_text="N/A"):
-    """Возвращает Description из Elabel или заглушку."""
-    if lbl.get("description") and lbl["description"] != "N/A":
-        return lbl["description"]
+    """Возвращает description из Elabel или fallback."""
+    desc = lbl.get("description", "N/A")
+    if desc and desc != "N/A":
+        return desc
     return fallback_text
 
 
 def make_bom_from_label_or_serial(lbl, serial=None):
-    """Возвращает BOM: сначала из Elabel (Item), потом из SN."""
-    if lbl.get("item") and lbl["item"] != "N/A":
-        return lbl["item"]
-    bom = extract_bom_from_serial(serial)
-    return bom if bom != "N/A" else "N/A"
+    """Возвращает item из Elabel, иначе — BOM из серийного номера."""
+    item = lbl.get("item", "N/A")
+    if item and item != "N/A":
+        return item
+    return extract_bom_from_serial(serial)
+
+
+# ==============================================================================
+# ИЗВЛЕЧЕНИЕ PART NUMBER ОБОРУДОВАНИЯ (из серийного номера СХД)
+# ==============================================================================
+
+def extract_part_number_from_serial(serial):
+    """
+    Извлекает part number оборудования из серийного номера СХД.
+    По историческим причинам — это фрагмент SN[2:10] (как было в проекте).
+    """
+    if not serial or serial == "N/A":
+        return ""
+    s = str(serial).strip()
+    if len(s) >= 10:
+        return s[2:10]
+    return ""

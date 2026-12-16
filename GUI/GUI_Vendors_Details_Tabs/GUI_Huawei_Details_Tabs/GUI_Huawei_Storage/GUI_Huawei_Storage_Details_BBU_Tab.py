@@ -1,15 +1,15 @@
-#!/usr/bin/env python3
+﻿#!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Gui_Details_BBU_Tab.py — вкладка детального анализа BBU.
+GUI_Huawei_Storage_Details_BBU_Tab.py — вкладка детального анализа BBU.
 """
 
 import os
 from PyQt6.QtWidgets import QTableWidgetItem
 from PyQt6.QtCore import Qt
 
-from GUI.Gui_Dialogs.Gui_Details_Tabs.Gui_Details_Base_Tab import BaseDetailsTab
-from Parsers.Parsers_Details.Parser_BBU_Details import parse_bbu_details
+from GUI.GUI_Vendors_Details_Tabs.GUI_Vendors_Details_Base_Tab import BaseDetailsTab
+from Vendors.Huawei.Huawei_Details_Parsers.Huawei_Details_Parser_BBU import parse_bbu_details
 from Core.Core_System_Info import parse_system_info
 
 

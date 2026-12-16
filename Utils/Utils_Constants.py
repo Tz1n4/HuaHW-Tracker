@@ -11,8 +11,8 @@ import os
 # 1. ОБЩИЕ СВЕДЕНИЯ О ПАРСЕРЕ
 # ==============================================================================
 
-PARSER_VERSION = "1.9.10"
-PARSER_NAME = "HuaHW-Tracker"
+PARSER_VERSION = "1.0.0"
+PARSER_NAME = "UniHW-Parser"
 
 SUPPORTED_VERSIONS_DESCRIPTION = {
     "V3": "OceanStor 5300 / 5500 / 5600, OceanStor Dorado 5000 / 6000",
@@ -42,15 +42,17 @@ USEFUL_LINKS = [
 
 
 # ==============================================================================
-# 2. ФАЙЛ-ШАБЛОН EXCEL
+# 2. ФАЙЛЫ-ШАБЛОНЫ EXCEL
 # ==============================================================================
 
-TEMPLATE_FILE = "Core_Form.xlsx"
-DETAILS_TEMPLATE_FILE = "Core_Form_Details.xlsx"
+TEMPLATE_FILE = "Export_Excel_Template_ZIP.xlsx"
+DETAILS_TEMPLATE_FILE = "Export_Excel_Template_Details.xlsx"
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-TEMPLATE_PATH = os.path.join(BASE_DIR, "Core", TEMPLATE_FILE)
-DETAILS_TEMPLATE_PATH = os.path.join(BASE_DIR, "Core", DETAILS_TEMPLATE_FILE)
+
+TEMPLATES_DIR = os.path.join(BASE_DIR, "Core", "Core_Export_Excel", "Export_Excel_Templates")
+TEMPLATE_PATH = os.path.join(TEMPLATES_DIR, TEMPLATE_FILE)
+DETAILS_TEMPLATE_PATH = os.path.join(TEMPLATES_DIR, DETAILS_TEMPLATE_FILE)
 
 
 # ==============================================================================

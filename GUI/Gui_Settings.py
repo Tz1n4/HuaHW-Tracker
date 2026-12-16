@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Gui_Settings.py — Settings dialog for HuaHW-Tracker.
+GUI_Settings.py — Settings dialog for UniHW-Parser.
+Вид: слева список разделов, справа содержимое (как в KoboldCPP).
+Страница Self-test показывает результат прямо в окне.
 """
 
 import os
@@ -13,9 +15,11 @@ from PyQt6.QtWidgets import (
     QGroupBox, QRadioButton, QCheckBox, QLineEdit,
     QPushButton, QLabel, QButtonGroup, QFileDialog,
     QMessageBox, QComboBox, QFormLayout, QApplication,
+    QListWidget, QStackedWidget, QWidget,
+    QTableWidget, QTableWidgetItem, QHeaderView, QAbstractItemView,
 )
 from PyQt6.QtCore import Qt
-from PyQt6.QtGui import QFont
+from PyQt6.QtGui import QFont, QColor
 
 from Utils.Utils_Locale import (
     tr, trf,
@@ -54,7 +58,7 @@ class SettingsDialog(QDialog):
         self.settings = settings
 
         self.setWindowTitle(tr("settings_title"))
-        self.setMinimumWidth(560)
+        self.setMinimumSize(720, 520)
 
         self._lang_at_open = self.settings.value(
             "General/language", DEFAULTS["language"], type=str
@@ -68,15 +72,89 @@ class SettingsDialog(QDialog):
     # --------------------------------------------------------------------------
 
     def _build_ui(self):
-        layout = QVBoxLayout(self)
-        layout.setSpacing(12)
+        root = QVBoxLayout(self)
+        root.setSpacing(12)
 
-        general_box = QGroupBox(tr("settings_general"))
-        general_layout = QVBoxLayout(general_box)
+        body = QHBoxLayout()
+        body.setSpacing(12)
+
+        # --- Левое меню разделов ---
+        self.nav_list = QListWidget()
+        self.nav_list.setFixedWidth(180)
+        self.nav_list.setStyleSheet("""
+            QListWidget {
+                background-color: #1e1e1e;
+                color: #d4d4d4;
+                border: 1px solid #3c3c3c;
+                border-radius: 3px;
+                outline: none;
+            }
+            QListWidget::item {
+                padding: 8px 10px;
+            }
+            QListWidget::item:selected {
+                background-color: #2d2d2d;
+                color: #2196F3;
+                font-weight: bold;
+            }
+            QListWidget::item:hover {
+                background-color: #2a2a2a;
+            }
+        """)
+        self.nav_list.addItem(tr("settings_general"))
+        self.nav_list.addItem(tr("settings_output"))
+        self.nav_list.addItem(tr("settings_diagnostics"))
+        self.nav_list.addItem(tr("crm_box"))
+        self.nav_list.addItem(tr("settings_selftest"))
+
+        body.addWidget(self.nav_list)
+
+        # --- Правая часть: страницы ---
+        self.stack = QStackedWidget()
+
+        self.stack.addWidget(self._build_page_general())
+        self.stack.addWidget(self._build_page_output())
+        self.stack.addWidget(self._build_page_diagnostics())
+        self.stack.addWidget(self._build_page_crm())
+        self.stack.addWidget(self._build_page_selftest())
+
+        body.addWidget(self.stack, 1)
+        root.addLayout(body, 1)
+
+        self.nav_list.currentRowChanged.connect(self.stack.setCurrentIndex)
+        self.nav_list.setCurrentRow(0)
+
+        # --- Нижние кнопки ---
+        btn_row = QHBoxLayout()
+
+        self.reset_btn = QPushButton(tr("settings_reset"))
+        self.reset_btn.setStyleSheet(self._btn_style_dark())
+        self.reset_btn.clicked.connect(self._reset_to_defaults)
+        btn_row.addWidget(self.reset_btn)
+
+        btn_row.addStretch(1)
+
+        cancel_btn = QPushButton(tr("cancel"))
+        cancel_btn.setStyleSheet(self._btn_style_dark())
+        cancel_btn.clicked.connect(self.reject)
+        btn_row.addWidget(cancel_btn)
+
+        save_btn = QPushButton(tr("save"))
+        save_btn.setStyleSheet(self._btn_style_primary())
+        save_btn.setDefault(True)
+        save_btn.clicked.connect(self._save_and_close)
+        btn_row.addWidget(save_btn)
+
+        root.addLayout(btn_row)
+
+    def _build_page_general(self):
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        layout.setSpacing(10)
 
         mode_label = QLabel(tr("settings_start_mode"))
         mode_label.setFont(QFont("Arial", 10, QFont.Weight.Bold))
-        general_layout.addWidget(mode_label)
+        layout.addWidget(mode_label)
 
         self.mode_group = QButtonGroup(self)
         self.rb_single = QRadioButton(tr("settings_rb_single"))
@@ -86,15 +164,15 @@ class SettingsDialog(QDialog):
         self.mode_group.addButton(self.rb_batch)
         self.mode_group.addButton(self.rb_last)
 
-        general_layout.addWidget(self.rb_single)
-        general_layout.addWidget(self.rb_batch)
-        general_layout.addWidget(self.rb_last)
+        layout.addWidget(self.rb_single)
+        layout.addWidget(self.rb_batch)
+        layout.addWidget(self.rb_last)
 
-        general_layout.addSpacing(8)
+        layout.addSpacing(8)
 
         folder_label = QLabel(tr("settings_default_folder"))
         folder_label.setFont(QFont("Arial", 10, QFont.Weight.Bold))
-        general_layout.addWidget(folder_label)
+        layout.addWidget(folder_label)
 
         folder_row = QHBoxLayout()
         self.folder_edit = QLineEdit()
@@ -105,13 +183,13 @@ class SettingsDialog(QDialog):
         browse_btn.clicked.connect(self._browse_folder)
         folder_row.addWidget(browse_btn)
 
-        general_layout.addLayout(folder_row)
+        layout.addLayout(folder_row)
 
-        general_layout.addSpacing(8)
+        layout.addSpacing(8)
 
         export_label = QLabel(tr("settings_export_folder"))
         export_label.setFont(QFont("Arial", 10, QFont.Weight.Bold))
-        general_layout.addWidget(export_label)
+        layout.addWidget(export_label)
 
         export_row = QHBoxLayout()
         self.export_edit = QLineEdit()
@@ -122,61 +200,69 @@ class SettingsDialog(QDialog):
         export_browse_btn.clicked.connect(self._browse_export_folder)
         export_row.addWidget(export_browse_btn)
 
-        general_layout.addLayout(export_row)
+        layout.addLayout(export_row)
 
         self.cb_always_ask_export = QCheckBox(tr("settings_always_ask_export"))
-        general_layout.addWidget(self.cb_always_ask_export)
+        layout.addWidget(self.cb_always_ask_export)
 
-        general_layout.addSpacing(8)
+        layout.addSpacing(8)
 
         lang_label = QLabel(tr("settings_language"))
         lang_label.setFont(QFont("Arial", 10, QFont.Weight.Bold))
-        general_layout.addWidget(lang_label)
+        layout.addWidget(lang_label)
 
         self.lang_combo = QComboBox()
         for code, name in AVAILABLE_LANGUAGES.items():
             self.lang_combo.addItem(name, code)
-        general_layout.addWidget(self.lang_combo)
+        layout.addWidget(self.lang_combo)
 
-        layout.addWidget(general_box)
+        layout.addStretch(1)
+        return page
 
-        output_box = QGroupBox(tr("settings_output"))
-        output_layout = QVBoxLayout(output_box)
+    def _build_page_output(self):
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        layout.setSpacing(10)
 
         self.cb_auto_open = QCheckBox(tr("settings_auto_open"))
-        output_layout.addWidget(self.cb_auto_open)
+        layout.addWidget(self.cb_auto_open)
 
         self.cb_auto_open_details = QCheckBox(tr("settings_auto_open_details"))
-        output_layout.addWidget(self.cb_auto_open_details)
+        layout.addWidget(self.cb_auto_open_details)
 
         self.cb_synthetic = QCheckBox(tr("settings_include_synthetic"))
-        output_layout.addWidget(self.cb_synthetic)
+        layout.addWidget(self.cb_synthetic)
 
         self.cb_ask_customer = QCheckBox(tr("settings_ask_customer"))
-        output_layout.addWidget(self.cb_ask_customer)
+        layout.addWidget(self.cb_ask_customer)
 
-        layout.addWidget(output_box)
+        layout.addStretch(1)
+        return page
 
-        diag_box = QGroupBox(tr("settings_diagnostics"))
-        diag_layout = QVBoxLayout(diag_box)
+    def _build_page_diagnostics(self):
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        layout.setSpacing(10)
 
         self.cb_clear_console = QCheckBox(tr("settings_clear_console"))
-        diag_layout.addWidget(self.cb_clear_console)
+        layout.addWidget(self.cb_clear_console)
 
         self.cb_clear_table = QCheckBox(tr("settings_clear_table"))
-        diag_layout.addWidget(self.cb_clear_table)
+        layout.addWidget(self.cb_clear_table)
 
         self.cb_verbose = QCheckBox(tr("settings_verbose"))
-        diag_layout.addWidget(self.cb_verbose)
+        layout.addWidget(self.cb_verbose)
 
-        layout.addWidget(diag_box)
+        layout.addStretch(1)
+        return page
 
-        # --- CRM2 API ---
-        crm_box = QGroupBox(tr("crm_box"))
-        crm_layout = QVBoxLayout(crm_box)
+    def _build_page_crm(self):
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        layout.setSpacing(10)
 
         self.cb_crm_enabled = QCheckBox(tr("crm_enabled"))
-        crm_layout.addWidget(self.cb_crm_enabled)
+        layout.addWidget(self.cb_crm_enabled)
 
         crm_form = QFormLayout()
         crm_form.setSpacing(8)
@@ -190,40 +276,103 @@ class SettingsDialog(QDialog):
         self.crm_secret_edit.setPlaceholderText(tr("crm_ph_secret"))
         crm_form.addRow(tr("crm_label_secret"), self.crm_secret_edit)
 
-        crm_layout.addLayout(crm_form)
+        layout.addLayout(crm_form)
 
         crm_btn_row = QHBoxLayout()
         self.crm_test_btn = QPushButton(tr("crm_btn_test"))
         self.crm_test_btn.clicked.connect(self._test_crm)
         crm_btn_row.addWidget(self.crm_test_btn)
         crm_btn_row.addStretch(1)
-        crm_layout.addLayout(crm_btn_row)
+        layout.addLayout(crm_btn_row)
 
         self.crm_test_label = QLabel("")
         self.crm_test_label.setWordWrap(True)
         self.crm_test_label.setStyleSheet("color: #aaa;")
-        crm_layout.addWidget(self.crm_test_label)
+        layout.addWidget(self.crm_test_label)
 
-        layout.addWidget(crm_box)
+        layout.addStretch(1)
+        return page
+
+    def _build_page_selftest(self):
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        layout.setSpacing(10)
+
+        hint = QLabel(tr("selftest_run_hint"))
+        hint.setStyleSheet("color: #888;")
+        hint.setWordWrap(True)
+        layout.addWidget(hint)
 
         btn_row = QHBoxLayout()
-
-        self.reset_btn = QPushButton(tr("settings_reset"))
-        self.reset_btn.clicked.connect(self._reset_to_defaults)
-        btn_row.addWidget(self.reset_btn)
-
+        self.selftest_run_btn = QPushButton(tr("selftest_run_btn"))
+        self.selftest_run_btn.clicked.connect(self._run_selftest)
+        btn_row.addWidget(self.selftest_run_btn)
         btn_row.addStretch(1)
-
-        cancel_btn = QPushButton(tr("cancel"))
-        cancel_btn.clicked.connect(self.reject)
-        btn_row.addWidget(cancel_btn)
-
-        save_btn = QPushButton(tr("save"))
-        save_btn.setDefault(True)
-        save_btn.clicked.connect(self._save_and_close)
-        btn_row.addWidget(save_btn)
-
         layout.addLayout(btn_row)
+
+        self.selftest_summary = QLabel("")
+        self.selftest_summary.setFont(QFont("Arial", 10, QFont.Weight.Bold))
+        layout.addWidget(self.selftest_summary)
+
+        self.selftest_table = QTableWidget()
+        self.selftest_table.setColumnCount(3)
+        self.selftest_table.setHorizontalHeaderLabels([
+            tr("selftest_col_param"),
+            tr("selftest_col_status"),
+            tr("selftest_col_value"),
+        ])
+        self.selftest_table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.Interactive)
+        self.selftest_table.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeMode.ResizeToContents)
+        self.selftest_table.horizontalHeader().setSectionResizeMode(2, QHeaderView.ResizeMode.Stretch)
+        self.selftest_table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.selftest_table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+        self.selftest_table.setAlternatingRowColors(True)
+        self.selftest_table.verticalHeader().setVisible(False)
+        self.selftest_table.setColumnWidth(0, 250)
+        self.selftest_table.setStyleSheet("""
+            QTableWidget {
+                background-color: #1e1e1e;
+                color: #d4d4d4;
+                border: 1px solid #3c3c3c;
+            }
+            QHeaderView::section {
+                background-color: #2d2d2d;
+                color: #d4d4d4;
+                border: 1px solid #3c3c3c;
+                padding: 4px;
+            }
+        """)
+        layout.addWidget(self.selftest_table, 1)
+
+        return page
+
+    # --------------------------------------------------------------------------
+    # КНОПОЧНЫЕ СТИЛИ
+    # --------------------------------------------------------------------------
+
+    def _btn_style_dark(self):
+        return """
+            QPushButton {
+                background-color: #2d2d2d; color: #d4d4d4;
+                border: 1px solid #555555; border-radius: 5px;
+                padding: 8px 15px;
+            }
+            QPushButton:hover { background-color: #3d3d3d; }
+        """
+
+    def _btn_style_primary(self):
+        return """
+            QPushButton {
+                background-color: #2196F3; color: #FFFFFF;
+                border: 1px solid #2196F3; border-radius: 5px;
+                padding: 8px 16px; font-weight: bold;
+            }
+            QPushButton:hover { background-color: #1976D2; }
+            QPushButton:disabled {
+                background-color: #1e1e1e; color: #666666;
+                border: 1px solid #333333;
+            }
+        """
 
     # --------------------------------------------------------------------------
     # LOAD / SAVE
@@ -411,6 +560,60 @@ class SettingsDialog(QDialog):
         else:
             self.crm_test_label.setStyleSheet("color: #F44336;")
         self.crm_test_label.setText(msg)
+
+    # --------------------------------------------------------------------------
+    # SELF-TEST (встроенный)
+    # --------------------------------------------------------------------------
+
+    def _run_selftest(self):
+        try:
+            from Utils.Utils_SelfTest import run_checks
+        except Exception as e:
+            QMessageBox.warning(self, tr("error"), f"Self-test module error: {e}")
+            return
+
+        test_file = None
+        parent = self.parent()
+        if parent and hasattr(parent, "path_edit"):
+            p = parent.path_edit.text().strip()
+            if p and os.path.isfile(p) and p.lower().endswith(".txt"):
+                test_file = p
+
+        try:
+            results = run_checks(test_file=test_file)
+        except Exception as e:
+            results = [{"group": "Error", "subgroup": "", "label": str(e), "ok": False, "extra": ""}]
+
+        ok_count = sum(1 for r in results if r["ok"])
+        fail_count = len(results) - ok_count
+
+        self.selftest_summary.setText(
+            trf("selftest_result", ok=ok_count, fail=fail_count)
+        )
+
+        self.selftest_table.setRowCount(0)
+
+        for r in results:
+            row = self.selftest_table.rowCount()
+            self.selftest_table.insertRow(row)
+
+            label_item = QTableWidgetItem(r["label"])
+            label_item.setForeground(QColor("#cccccc"))
+
+            mark_item = QTableWidgetItem("✓" if r["ok"] else "✗")
+            mark_item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
+            mark_item.setForeground(QColor("#4CAF50") if r["ok"] else QColor("#F44336"))
+            mark_item.setFont(QFont("Arial", 10, QFont.Weight.Bold))
+
+            extra_item = QTableWidgetItem(r.get("extra", ""))
+            extra_item.setForeground(QColor("#888888"))
+
+            self.selftest_table.setItem(row, 0, label_item)
+            self.selftest_table.setItem(row, 1, mark_item)
+            self.selftest_table.setItem(row, 2, extra_item)
+
+        self.selftest_table.resizeColumnsToContents()
+        self.selftest_table.setColumnWidth(0, 250)
 
     # --------------------------------------------------------------------------
     # RESTART PROMPT

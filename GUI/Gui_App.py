@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Gui_App.py — главное окно GUI (PyQt6).
+GUI_App.py — главное окно GUI (PyQt6).
 """
 
 import os
@@ -18,12 +18,11 @@ from PyQt6.QtWidgets import (
 from PyQt6.QtCore import Qt, QSettings
 from PyQt6.QtGui import QFont, QGuiApplication, QColor, QAction, QKeySequence
 
-from GUI.Gui_Workers import SingleWorker, BatchWorker, QuickScanWorker
-from GUI.Gui_Settings import SettingsDialog
-from GUI.Gui_Dialogs.Gui_Dialog_Detailed_Analysis import DetailedAnalysisDialog
-from GUI.Gui_Dialogs.Gui_Dialog_Customer import CustomerDialog
-from GUI.Gui_SelfTest import SelfTestDialog
-from GUI.Gui_Styles import (
+from GUI.GUI_Workers import SingleWorker, BatchWorker, QuickScanWorker
+from GUI.GUI_Settings import SettingsDialog
+from GUI.GUI_Dialogs.GUI_Dialog_Detailed_Analysis import DetailedAnalysisDialog
+from GUI.GUI_Dialogs.GUI_Dialog_Customer import CustomerDialog
+from GUI.GUI_Styles import (
     STYLE_BTN_ACTIVE, STYLE_BTN_INACTIVE, STYLE_BTN_DARK, STYLE_BTN_DANGER
 )
 from Utils.Utils_Settings import (
@@ -71,7 +70,6 @@ class HuaHWTrackerGUI(QMainWindow):
         start_mode = self.settings.value("General/start_mode", "last", type=str)
         file_mode = read_mode()
 
-        # Восстанавливаем индекс
         if start_mode == "single":
             idx = 0
         elif start_mode == "batch":
@@ -301,7 +299,6 @@ class HuaHWTrackerGUI(QMainWindow):
 
         self._build_menu_bar()
 
-        # --- БЛОК ВЫБОРА РЕЖИМА ---
         source_layout = QHBoxLayout()
         
         self.mode_combo = QComboBox()
@@ -349,7 +346,6 @@ class HuaHWTrackerGUI(QMainWindow):
         
         main_layout.addLayout(source_layout)
 
-        # --- ПОЛЕ ВВОДА ПУТИ ---
         input_layout = QHBoxLayout()
         self.path_label = QLabel(tr("label_log_folder"))
         self.path_label.setFont(QFont("Arial", 10, QFont.Weight.Bold))
@@ -366,7 +362,6 @@ class HuaHWTrackerGUI(QMainWindow):
         input_layout.addWidget(self.browse_btn)
         main_layout.addLayout(input_layout)
 
-        # --- КНОПКИ ЗАПУСКА ---
         btn_layout = QHBoxLayout()
 
         self.action_btn = QPushButton(tr("btn_run"))
@@ -394,7 +389,6 @@ class HuaHWTrackerGUI(QMainWindow):
         self.queue_label.setStyleSheet("color: #aaa;")
         main_layout.addWidget(self.queue_label)
 
-        # --- ВКЛАДКИ КОНСОЛИ И СИСТЕМ ---
         self.tabs = QTabWidget()
         self.tabs.setFont(QFont("Arial", 10))
         self.tabs.currentChanged.connect(self._save_on_change)
@@ -442,7 +436,6 @@ class HuaHWTrackerGUI(QMainWindow):
         self.tabs.addTab(self.systems_table, tr("tab_systems"))
         main_layout.addWidget(self.tabs, 1)
 
-        # --- НИЖНИЕ КНОПКИ ---
         bottom_layout = QHBoxLayout()
 
         self.clear_btn = QPushButton(tr("btn_clear"))
@@ -473,7 +466,6 @@ class HuaHWTrackerGUI(QMainWindow):
         if not self.validate_inputs():
             return
 
-        # --- Проверка связи с CRM2 (только если CRM включена) ---
         if read_crm_enabled():
             if not self._check_crm_connection():
                 QMessageBox.warning(
@@ -551,7 +543,6 @@ class HuaHWTrackerGUI(QMainWindow):
         self.status_bar.showMessage(tr("processing"))
 
     def _check_crm_connection(self) -> bool:
-        """Проверяет доступность CRM2. Возвращает True, если связь есть."""
         try:
             from Core.Core_CRM_Checker import CRMChecker
             checker = CRMChecker(
@@ -984,16 +975,11 @@ class HuaHWTrackerGUI(QMainWindow):
         act_detailed.triggered.connect(self.show_detailed_analysis)
         tools_menu.addAction(act_detailed)
 
-        tools_menu.addSeparator()
+        options_menu = menubar.addMenu(tr("menu_options"))
 
         act_settings = QAction(tr("menu_settings"), self)
         act_settings.triggered.connect(self.show_settings)
-        tools_menu.addAction(act_settings)
-
-        act_selftest = QAction(tr("menu_selftest"), self)
-        act_selftest.setShortcut(QKeySequence("F5"))
-        act_selftest.triggered.connect(self.run_self_test)
-        tools_menu.addAction(act_selftest)
+        options_menu.addAction(act_settings)
 
         help_menu = menubar.addMenu(tr("menu_help"))
 
@@ -1033,6 +1019,8 @@ class HuaHWTrackerGUI(QMainWindow):
     def show_detailed_analysis(self):
         current_path = self.path_edit.text().strip()
         file_paths = []
+        vendor = None
+
         if current_path:
             if os.path.isfile(current_path) and current_path.lower().endswith(".txt"):
                 file_paths = [current_path]
@@ -1045,7 +1033,26 @@ class HuaHWTrackerGUI(QMainWindow):
                     ])
                 except Exception:
                     pass
-        dlg = DetailedAnalysisDialog(self, current_path=current_path, file_paths=file_paths, selected_components=self.detailed_components)
+
+        if file_paths:
+            try:
+                from Core.Core_System_Info import parse_system_info
+                with open(file_paths[0], "r", encoding="utf-8", errors="ignore") as f:
+                    head = f.read(5000)
+                info = parse_system_info(head)
+                v = info.get("vendor")
+                if v and v != "unknown":
+                    vendor = v
+            except Exception:
+                pass
+
+        dlg = DetailedAnalysisDialog(
+            self,
+            current_path=current_path,
+            file_paths=file_paths,
+            selected_components=self.detailed_components,
+            vendor=vendor,
+        )
         dlg.exec()
         self.detailed_components = dlg.selected_components
 
@@ -1089,14 +1096,6 @@ class HuaHWTrackerGUI(QMainWindow):
             self.status_bar.showMessage(f"Opened in browser: {url}", 5000)
         else:
             QMessageBox.critical(self, tr("error"), trf("err_url", e=url))
-
-    def run_self_test(self):
-        test_file = self.path_edit.text().strip()
-        if not (test_file and os.path.isfile(test_file) and test_file.lower().endswith(".txt")):
-            test_file = None
-        dlg = SelfTestDialog(self, test_file=test_file)
-        dlg.exec()
-        self.status_bar.showMessage(dlg.status_text)
 
     def show_about(self):
         text = trf("about_text", name=PARSER_NAME, version=PARSER_VERSION)

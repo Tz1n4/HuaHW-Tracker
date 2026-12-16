@@ -3,6 +3,87 @@
   ИСТОРИЯ ИЗМЕНЕНИЙ
 ================================================================
 
+v1.0.0  (2026-12-16)
+----------------------------------------------------------------
+
+ПЕРЕИМЕНОВАНИЕ
+  - HuaHW-Tracker → UniHW-Parser.
+  - Репозиторий: https://github.com/Tz1n4/UniHW-Parser
+  - Версия сброшена на 1.0.0 (новая точка отсчёта).
+
+АРХИТЕКТУРА (МУЛЬТИВЕНДОР)
+  - Core/ теперь вендор-нейтральный:
+      Core_Aggregator.py — агрегатор импортов (PARSERS, Export, CRM)
+      Core_Dispatcher.py — диспетчер парсеров (vendor → version)
+      Core_System_Info.py — parse_system_info + detect_vendor/detect_version
+  - Вендор-специфичное вынесено в Vendors/:
+      Vendors/Huawei/Huawei_Imports.py
+      Vendors/Huawei/Huawei_ZIP_Parsers/ (V3, V5, V6)
+      Vendors/Huawei/Huawei_Details_Parsers/ (BBU, Controller, ...)
+      Vendors/HPE/ — заготовка
+  - Экспорт Excel вынесен в Core/Core_Export_Excel/:
+      Core_Export_Excel_ZIP.py, Core_Export_Excel_Details.py
+      шаблоны — в Export_Excel_Templates/
+  - Добавлен реестр вкладок: GUI_Vendors_Details_Registry.py
+      (DETAILS_TABS и ALL_COMPONENTS по вендорам).
+  - Вкладки детального анализа разнесены по вендорам:
+      GUI_Vendors_Details_Tabs/GUI_Huawei_Details_Tabs/GUI_Huawei_Storage/
+  - Вендор в детальном анализе определяется автоматически по шапке первого файла.
+
+CRM2
+  - Полноценная интеграция (вместо заглушки):
+      OAuth2 client_credentials (auth.hostco.ru/connect/token)
+      Bearer-токен + X-Hostco-User
+      get_stock_info() → total/base/analogs (Готово к использованию + REF)
+  - В настройках — секция «CRM2 API»: логин, ключ, «Тест подключения».
+  - Логин/ключ хранятся в Settings.ini (crm_user_login, crm_client_secret).
+  - При запуске (если CRM включена) — проверка связи; при отсутствии
+    выводится предупреждение, парсинг продолжается.
+
+ОТЧЁТ ЗИП
+  - Колонка Q — из CRM2 (Ready + REF, основной PN + аналоги).
+  - Колонка R — =P-Q; колонка S — =IF(R<=0,0,R).
+  - Колонка N — блок «Просчитано с учётом аналогов: ...»
+    (все найденные аналоги, включая qty=0).
+  - Имена файлов: [Проект_]ЗИП_{timestamp}.xlsx
+    (без name/folder_name; проект санитизируется для Windows).
+
+ДЕТАЛЬНЫЙ АНАЛИЗ
+  - Имена файлов: [Проект_]Детальный_анализ_{timestamp}.xlsx
+    (убран name_hint и «нескольких_СХД»).
+  - Кнопка «📁 Открыть результат» рядом с «Экспорт в Excel».
+  - Заглушки получили get_export_data() → пустые листы пропускаются.
+
+GUI / НАСТРОЙКИ
+  - Меню «Опции» (между «Инструменты» и «Справка»), внутри — «Настройки...».
+  - Настройки переработаны: левое меню разделов + страницы (Общие, Вывод,
+    Диагностика, CRM2 API, Self-test) в стиле KoboldCPP.
+  - Self-test встроен в настройки (таблица с результатами; для файлов —
+    относительный путь, размер, дата). Отдельное окно удалено, F5 убран.
+  - Кнопка «Сохранить» — primary-стиль; «Отмена»/«Сбросить» — тёмные.
+  - Полная локализация (RU/EN) для CRM2 и детального анализа.
+
+СБОРКА
+  - Build_Release.py: Vendors вместо Parsers; убран дубль .pth;
+    формы Core_Form*.xlsx → Export_Excel_Templates/*.
+  - Архив: UniHW-Parser_v1.0.0.zip (имя из PARSER_NAME + версия).
+  - Формы упаковываются только в Core/Core_Export_Excel/Export_Excel_Templates/.
+
+ДОКУМЕНТАЦИЯ
+  - README.txt, USER_GUIDE.txt — переписаны под UniHW-Parser v1.0.0
+    (новая структура, CRM2, Self-test в настройках, «Опции», имена файлов).
+  - Добавлен Docs/DEV_GUIDE.txt (руководство разработчика):
+      принципы разделения Core/Vendors/GUI/Utils, контракты данных,
+      как добавить вендор/парсер/OCR, антипаттерны, чек-лист,
+      вводный промпт для ИИ-агента.
+  - CHANGELOG.txt — запись v1.0.0.
+
+ПРОЧЕЕ
+  - Rename: Gui_* → GUI_* (аббревиатура).
+  - Удалён GUI_SelfTest.py (логика Self-test — в Utils_SelfTest).
+  - Utils_SelfTest обновлён под новую структуру.
+  - Self-test: для файлов выводится «путь, размер, дата».
+
 v1.9.10  (2026-12-16)
 ----------------------------------------------------------------
 

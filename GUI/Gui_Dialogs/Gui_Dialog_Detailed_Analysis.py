@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Gui_Dialog_Detailed_Analysis.py — окна для детального анализа оборудования.
+GUI_Dialog_Detailed_Analysis.py — окна для детального анализа оборудования.
 """
 
 import os
@@ -13,27 +13,21 @@ from PyQt6.QtWidgets import (
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QFont
 
-from Utils.Utils_Locale import tr
+from Utils.Utils_Locale import tr, trf
+from Utils.Utils_System import open_in_system
 
-# Импортируем все вкладки
-from GUI.Gui_Dialogs.Gui_Details_Tabs.Gui_Details_Controller_Tab import ControllerDetailsTab
-from GUI.Gui_Dialogs.Gui_Details_Tabs.Gui_Details_Exp_Module_Tab import ExpModuleTab
-from GUI.Gui_Dialogs.Gui_Details_Tabs.Gui_Details_Disk_Drive_Tab import DiskDriveTab
-from GUI.Gui_Dialogs.Gui_Details_Tabs.Gui_Details_BBU_Tab import BBUDetailsTab
-from GUI.Gui_Dialogs.Gui_Details_Tabs.Gui_Details_IO_Tab import IOTab
-from GUI.Gui_Dialogs.Gui_Details_Tabs.Gui_Details_PSU_Tab import PSUTab
-from GUI.Gui_Dialogs.Gui_Details_Tabs.Gui_Details_DAE_Tab import DAETab
-from GUI.Gui_Dialogs.Gui_Details_Tabs.Gui_Details_DSW_Tab import DSWTab
-from GUI.Gui_Dialogs.Gui_Details_Tabs.Gui_Details_Fan_Tab import FanTab
-from GUI.Gui_Dialogs.Gui_Details_Tabs.Gui_Details_SFP_Tab import SFPTab
+from GUI.GUI_Vendors_Details_Tabs.GUI_Vendors_Details_Registry import (
+    DETAILS_TABS, ALL_COMPONENTS
+)
+from Core.Core_System_Info import parse_system_info
 
 
 class ComponentSelectionDialog(QDialog):
     """Окно со списком компонентов и галочками."""
 
-    def __init__(self, current_selected, parent=None):
+    def __init__(self, current_selected, all_components, parent=None):
         super().__init__(parent)
-        self.setWindowTitle("Выбор компонентов")
+        self.setWindowTitle(tr("da_select_title"))
         self.setMinimumSize(350, 400)
 
         self.current_selected = set(current_selected)
@@ -41,18 +35,18 @@ class ComponentSelectionDialog(QDialog):
         layout = QVBoxLayout(self)
         layout.setSpacing(10)
 
-        lbl = QLabel("Отметьте компоненты, которые нужно анализировать:")
+        lbl = QLabel(tr("da_select_label"))
         lbl.setStyleSheet("color: #aaa;")
         layout.addWidget(lbl)
 
         select_btn_layout = QHBoxLayout()
         
-        btn_select_all = QPushButton("Выбрать все")
+        btn_select_all = QPushButton(tr("da_select_all"))
         btn_select_all.setStyleSheet(self._btn_style_small())
         btn_select_all.clicked.connect(lambda: self._toggle_all(True))
         select_btn_layout.addWidget(btn_select_all)
 
-        btn_deselect_all = QPushButton("Снять все")
+        btn_deselect_all = QPushButton(tr("da_deselect_all"))
         btn_deselect_all.setStyleSheet(self._btn_style_small())
         btn_deselect_all.clicked.connect(lambda: self._toggle_all(False))
         select_btn_layout.addWidget(btn_deselect_all)
@@ -70,11 +64,6 @@ class ComponentSelectionDialog(QDialog):
             }
             QListWidget::item { padding: 4px; }
         """)
-        
-        all_components = [
-            "Controller", "Disk", "Power Supply", "BBU", "Fan", 
-            "I/O Module", "Expansion Board", "SFP Module", "Enclosure"
-        ]
         
         for comp in all_components:
             item = QListWidgetItem(comp)
@@ -95,7 +84,7 @@ class ComponentSelectionDialog(QDialog):
         cancel_btn.clicked.connect(self.reject)
         btn_row.addWidget(cancel_btn)
 
-        ok_btn = QPushButton("Применить")
+        ok_btn = QPushButton(tr("da_apply"))
         ok_btn.setStyleSheet(self._btn_style_primary())
         ok_btn.setDefault(True)
         ok_btn.clicked.connect(self.accept)
@@ -151,27 +140,36 @@ class ComponentSelectionDialog(QDialog):
 class DetailedAnalysisDialog(QDialog):
     """Главное окно детального анализа оборудования."""
 
-    def __init__(self, parent=None, current_path="", file_paths=None, selected_components=None):
+    def __init__(self, parent=None, current_path="", file_paths=None,
+                 selected_components=None, vendor=None, project=""):
         super().__init__(parent)
-        self.setWindowTitle(tr("detailed_analysis_title"))
+        self.setWindowTitle(tr("da_window_title"))
         self.setMinimumSize(1100, 600)
         self.current_path = current_path
         self.file_paths = file_paths or []
+        self.project = project
+
+        self.last_export_path = ""
+
+        if not vendor:
+            vendor = self._detect_vendor_from_files()
+
+        self.vendor = vendor
+
+        self._vendor_components = ALL_COMPONENTS.get(self.vendor, [])
+        self._vendor_tabs = DETAILS_TABS.get(self.vendor, {})
 
         if selected_components is not None:
             self.selected_components = list(selected_components)
         else:
-            self.selected_components = [
-                "Controller", "Disk", "Power Supply", "BBU", "Fan", 
-                "I/O Module", "Expansion Board", "SFP Module", "Enclosure"
-            ]
+            self.selected_components = list(self._vendor_components)
 
         self._tabs_instances = {}
 
         layout = QVBoxLayout(self)
         layout.setSpacing(10)
 
-        header = QLabel(tr("detailed_analysis_title"))
+        header = QLabel(tr("da_window_title"))
         header.setFont(QFont("Arial", 12, QFont.Weight.Bold))
         layout.addWidget(header)
 
@@ -181,7 +179,7 @@ class DetailedAnalysisDialog(QDialog):
         layout.addWidget(hint)
 
         source_row = QHBoxLayout()
-        source_label = QLabel("Выбранный объект:")
+        source_label = QLabel(tr("da_selected_object"))
         source_label.setStyleSheet("color: #aaa; font-weight: bold;")
         source_row.addWidget(source_label)
 
@@ -191,11 +189,11 @@ class DetailedAnalysisDialog(QDialog):
         source_row.addWidget(self.lbl_source_path, 1)
         layout.addLayout(source_row)
 
-        config_group = QGroupBox("Параметры анализа")
+        config_group = QGroupBox(tr("da_params_group"))
         config_layout = QVBoxLayout(config_group)
 
         select_row = QHBoxLayout()
-        self.btn_select_components = QPushButton("Выбрать компоненты...")
+        self.btn_select_components = QPushButton(tr("da_select_components"))
         self.btn_select_components.setStyleSheet(self._btn_style_dark())
         self.btn_select_components.clicked.connect(self._open_selection_dialog)
         select_row.addWidget(self.btn_select_components)
@@ -232,17 +230,23 @@ class DetailedAnalysisDialog(QDialog):
 
         btn_row = QHBoxLayout()
         
-        self.btn_run_analysis = QPushButton("Запустить анализ")
+        self.btn_run_analysis = QPushButton(tr("da_run_analysis"))
         self.btn_run_analysis.setStyleSheet(self._btn_style_primary())
         self.btn_run_analysis.setEnabled(False)
         self.btn_run_analysis.clicked.connect(self._on_run_clicked)
         btn_row.addWidget(self.btn_run_analysis)
 
-        self.btn_export_excel = QPushButton("📤 Экспорт в Excel")
+        self.btn_export_excel = QPushButton(tr("da_export_excel"))
         self.btn_export_excel.setStyleSheet(self._btn_style_dark())
         self.btn_export_excel.setEnabled(False)
         self.btn_export_excel.clicked.connect(self._export_to_excel)
         btn_row.addWidget(self.btn_export_excel)
+
+        self.btn_open_result = QPushButton(tr("da_open_result"))
+        self.btn_open_result.setStyleSheet(self._btn_style_dark())
+        self.btn_open_result.setEnabled(False)
+        self.btn_open_result.clicked.connect(self._open_result_folder)
+        btn_row.addWidget(self.btn_open_result)
 
         btn_row.addStretch(1)
 
@@ -254,6 +258,21 @@ class DetailedAnalysisDialog(QDialog):
         layout.addLayout(btn_row)
         self._update_summary_label()
 
+    def _detect_vendor_from_files(self):
+        """Определяет вендора по шапке первого файла. Fallback — 'huawei'."""
+        if not self.file_paths:
+            return "huawei"
+        try:
+            with open(self.file_paths[0], "r", encoding="utf-8", errors="ignore") as f:
+                head = f.read(5000)
+            info = parse_system_info(head)
+            vendor = info.get("vendor")
+            if vendor and vendor != "unknown":
+                return vendor
+        except Exception:
+            pass
+        return "huawei"
+
     def _format_source_path(self):
         if not self.current_path:
             return f"<i>{tr('analysis_no_source')}</i>"
@@ -264,7 +283,11 @@ class DetailedAnalysisDialog(QDialog):
             return f"<b>{name}</b> ({tr('analysis_file')})<br><span style='color:#888;'>{self.current_path}</span>"
 
     def _open_selection_dialog(self):
-        dlg = ComponentSelectionDialog(self.selected_components, self)
+        dlg = ComponentSelectionDialog(
+            self.selected_components,
+            self._vendor_components,
+            self
+        )
         if dlg.exec() == QDialog.DialogCode.Accepted:
             self.selected_components = dlg.get_selected()
             self._update_summary_label()
@@ -272,55 +295,45 @@ class DetailedAnalysisDialog(QDialog):
     def _update_summary_label(self):
         count = len(self.selected_components)
         if count == 0:
-            self.lbl_selected_summary.setText("<b>Компоненты не выбраны</b>")
+            self.lbl_selected_summary.setText(tr("da_nothing_selected"))
             self.btn_run_analysis.setEnabled(False)
         else:
             display_list = ", ".join(self.selected_components[:4])
             if count > 4:
-                display_list += f" и еще {count - 4}..."
-            self.lbl_selected_summary.setText(f"<b>Выбрано ({count}):</b> {display_list}")
+                display_list += trf("da_and_more", n=count - 4)
+            self.lbl_selected_summary.setText(
+                trf("da_selected_summary", count=count, list=display_list)
+            )
             self.btn_run_analysis.setEnabled(bool(self.file_paths))
 
     def _on_run_clicked(self):
         if not self.file_paths:
-            QMessageBox.warning(self, "Ошибка", "Нет файлов для анализа.")
+            QMessageBox.warning(self, tr("da_error"), tr("da_no_files"))
             return
 
         self.tabs.clear()
         self._tabs_instances.clear()
         analyzed_anything = False
-        
-        # Здесь жесткий порядок и проверка на поддерживаемые компоненты
-        tabs_map = [
-            ("Controller", ControllerDetailsTab, "🧠 Controller"),
-            ("Expansion Board", ExpModuleTab, "🔌 Exp_Module"),
-            ("Disk", DiskDriveTab, "💽 Disk Drive"),
-            ("BBU", BBUDetailsTab, "🔋 BBU"),
-            ("I/O Module", IOTab, "🔗 IO Module"),
-            ("Power Supply", PSUTab, "⚡ PSU"),
-            ("Enclosure", DAETab, "📦 DAE"),
-            ("Data Switch", DSWTab, "🌐 Data Switch"),
-            ("Fan", FanTab, "🌀 Fan"),
-            ("SFP Module", SFPTab, "🔌 SFP"),
-        ]
 
-        for comp_name, TabClass, tab_title in tabs_map:
-            if comp_name in self.selected_components:
-                try:
-                    # Создаем вкладку
-                    tab_instance = TabClass(self.file_paths, self)
-                    self.tabs.addTab(tab_instance, tab_title)
-                    self._tabs_instances[comp_name] = tab_instance
-                    analyzed_anything = True
-                except Exception as e:
-                    print(f"Ошибка при создании вкладки {comp_name}: {e}")
-                    QMessageBox.warning(self, "Ошибка", f"Не удалось создать вкладку {comp_name}: {e}")
+        for comp_name in self.selected_components:
+            tab_info = self._vendor_tabs.get(comp_name)
+            if not tab_info:
+                continue
+            TabClass, tab_title = tab_info
+            try:
+                tab_instance = TabClass(self.file_paths, self)
+                self.tabs.addTab(tab_instance, tab_title)
+                self._tabs_instances[comp_name] = tab_instance
+                analyzed_anything = True
+            except Exception as e:
+                print(f"Ошибка при создании вкладки {comp_name}: {e}")
+                QMessageBox.warning(
+                    self, tr("da_error"),
+                    trf("da_tab_create_error", name=comp_name, e=e)
+                )
 
         if not analyzed_anything:
-            QMessageBox.information(
-                self, "Анализ", 
-                "Логика анализа для выбранных компонентов пока не написана."
-            )
+            QMessageBox.information(self, tr("da_window_title"), tr("da_no_logic"))
             self.btn_export_excel.setEnabled(False)
         else:
             self.btn_export_excel.setEnabled(True)
@@ -328,56 +341,63 @@ class DetailedAnalysisDialog(QDialog):
 
     def _export_to_excel(self):
         if not self._tabs_instances:
-            QMessageBox.warning(self, "Экспорт", "Нет данных для экспорта. Сначала запустите анализ.")
+            QMessageBox.warning(self, tr("da_export"), tr("da_no_export_data"))
             return
 
-        from Core.Core_Export_Excel_Details import DetailsExcelExporter
+        from Core.Core_Aggregator import DetailsExcelExporter
 
         if os.path.isdir(self.current_path):
             output_dir = self.current_path
         else:
             output_dir = os.path.dirname(self.current_path)
 
-        # Берем данные из первой доступной вкладки для формирования name_hint
-        first_tab = list(self._tabs_instances.values())[0]
-        first_data = first_tab.get_export_data()
-        
-        if first_data and first_data[0].get("sys_name") != "N/A":
-            name_hint = first_data[0]["sys_name"]
-            if len(self.file_paths) > 1:
-                name_hint = "нескольких_СХД"
-        else:
-            name_hint = os.path.splitext(os.path.basename(self.current_path))[0]
-            if not name_hint:
-                name_hint = "СХД"
-
-        name_hint = "".join([c for c in name_hint if c.isalnum() or c in " -_"]).strip()
-
         try:
             exporter = DetailsExcelExporter()
-            
-            # Собираем данные со всех активных вкладок
+
             export_data = {}
             for key, tab in self._tabs_instances.items():
-                export_data[key] = tab.get_export_data()
+                data = tab.get_export_data()
+                if data:
+                    export_data[key] = data
 
-            # Экспортируем всё в один файл
-            result_path = exporter.export_all(export_data, output_dir, name_hint)
-            
+            result_path = exporter.export_all(
+                export_data, output_dir, project=self.project
+            )
+
+            self.last_export_path = result_path
+            self.btn_open_result.setEnabled(bool(result_path and os.path.exists(result_path)))
+
             if self.parent() and hasattr(self.parent(), "settings"):
                 auto_open = self.parent().settings.value("General/auto_open_details", False, type=bool)
                 if auto_open:
-                    from Utils.Utils_System import open_in_system
                     open_in_system(result_path)
 
             QMessageBox.information(
-                self, "Экспорт завершён",
-                f"Файл успешно сохранён:\n{result_path}"
+                self, tr("da_export_done_title"),
+                trf("da_export_done_text", path=result_path)
             )
         except Exception as e:
             QMessageBox.critical(
-                self, "Ошибка экспорта", 
-                f"Не удалось сохранить файл:\n{e}"
+                self, tr("da_export_error"),
+                trf("da_export_save_failed", e=e)
+            )
+
+    def _open_result_folder(self):
+        if not self.last_export_path:
+            QMessageBox.warning(self, tr("da_open_result"), tr("da_result_not_ready"))
+            return
+
+        if not os.path.exists(self.last_export_path):
+            QMessageBox.warning(
+                self, tr("da_open_result"),
+                trf("da_file_not_found", path=self.last_export_path)
+            )
+            return
+
+        if not open_in_system(os.path.dirname(self.last_export_path)):
+            QMessageBox.critical(
+                self, tr("da_open_result"),
+                trf("da_open_folder_failed", path=self.last_export_path)
             )
 
     def _btn_style_dark(self):

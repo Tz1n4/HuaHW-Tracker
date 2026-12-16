@@ -1,6 +1,6 @@
 @echo off
 chcp 65001 > nul
-title HuaHW-Tracker (Debug)
+title UniHW-Parser (Debug)
 cd /d "%~dp0"
 
 set PYTHON_EXE="%~dp0python-3.12.7-embed-amd64\python.exe"
