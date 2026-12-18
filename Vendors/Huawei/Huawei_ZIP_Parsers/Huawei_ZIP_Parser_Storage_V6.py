@@ -17,10 +17,31 @@ Parser_V6.py — парсер логов Huawei OceanStor Dorado V6.
   но в Excel разделяются по префиксу ID (CTE → Storage, DAE → Disk Enclosure).
 - SFP: "bom" = "Vendor Model" (BOM в логе отсутствует для SFP).
 - IOM: name = Description из Elabel.
+- Пустой Electronic Label (-- / N/A) — компонент пропускается.
 """
 
 import re
 from Utils.Utils_Regex_Helpers import extract_label_fields
+
+
+# Маркеры разделов/заголовков, на которых обрывается блок компонента
+# (например, Fan(...), Power(...), Storagepool----, Interface Board(...) и т.п.)
+_SECTION_BOUNDARY = (
+    r'(?=\n\s*(?:'
+    r'Enclosure\(|Control Board\(|Power\(|Fan\(|BBU\(|'
+    r'Interface Board\(|Expander Board\(|SFP\(|'
+    r'Storagepool|Disk Pool|Disk Info|Member Disk|'
+    r'[A-Z][A-Za-z ]+-{5,}'
+    r')|\Z)'
+)
+
+
+def _has_real_label(lbl):
+    """True, если в Elabel есть реальные данные (не N/A и не '--')."""
+    item = (lbl.get("item") or "").strip()
+    if not item or item in ("N/A", "--"):
+        return False
+    return True
 
 
 class V6Parser:
@@ -86,7 +107,7 @@ class V6Parser:
         components = []
         seen_ids = set()
 
-        pattern = r'Enclosure\((CTE\d+|DAE\d+)\)-+\n(.*?)(?=\s*Enclosure\((?:CTE|DAE)\d+\)|\Z)'
+        pattern = r'Enclosure\((CTE\d+|DAE\d+)\)-+\n(.*?)' + _SECTION_BOUNDARY
         for m in re.finditer(pattern, self.content, re.DOTALL):
             enc_id = m.group(1)
             if enc_id in seen_ids:
@@ -96,7 +117,7 @@ class V6Parser:
             block = m.group(2)
             lbl = extract_label_fields(block)
 
-            if lbl["item"] == "N/A" and lbl["barcode"] == "N/A":
+            if not _has_real_label(lbl):
                 continue
 
             components.append({
@@ -116,7 +137,7 @@ class V6Parser:
         components = []
         seen_ids = set()
 
-        pattern = r'Control Board\((\d+[A-Z])\)-+\n(.*?)(?=\s*Control Board\(\d+[A-Z]\)|\Z)'
+        pattern = r'Control Board\((\d+[A-Z])\)-+\n(.*?)' + _SECTION_BOUNDARY
         for m in re.finditer(pattern, self.content, re.DOTALL):
             ctrl_id = m.group(1)
             if ctrl_id in seen_ids:
@@ -126,7 +147,7 @@ class V6Parser:
             block = m.group(2)
             lbl = extract_label_fields(block)
 
-            if lbl["item"] == "N/A" and lbl["barcode"] == "N/A":
+            if not _has_real_label(lbl):
                 continue
 
             components.append({
@@ -211,7 +232,7 @@ class V6Parser:
         components = []
         seen_ids = set()
 
-        pattern = r'Power\((CTE\d+\.PSU\d+|DAE\d+\.PSU\d+)\)-+\n(.*?)(?=\s*Power\((?:CTE|DAE)\d+\.PSU\d+\)|\Z)'
+        pattern = r'Power\((CTE\d+\.PSU\d+|DAE\d+\.PSU\d+)\)-+\n(.*?)' + _SECTION_BOUNDARY
         for m in re.finditer(pattern, self.content, re.DOTALL):
             psu_id = m.group(1)
             if psu_id in seen_ids:
@@ -221,7 +242,7 @@ class V6Parser:
             block = m.group(2)
             lbl = extract_label_fields(block)
 
-            if lbl["item"] == "N/A":
+            if not _has_real_label(lbl):
                 continue
 
             components.append({
@@ -241,7 +262,7 @@ class V6Parser:
         components = []
         seen_ids = set()
 
-        pattern = r'Fan\(((?:CTE|DAE)\d+\.[A-Z]\.FAN\d+)\)-+\n(.*?)(?=\s*Fan\((?:CTE|DAE)\d+\.[A-Z]\.FAN\d+\)|\Z)'
+        pattern = r'Fan\(((?:CTE|DAE)\d+\.[A-Z]\.FAN\d+)\)-+\n(.*?)' + _SECTION_BOUNDARY
         for m in re.finditer(pattern, self.content, re.DOTALL):
             fan_id = m.group(1)
             if fan_id in seen_ids:
@@ -251,7 +272,7 @@ class V6Parser:
             block = m.group(2)
             lbl = extract_label_fields(block)
 
-            if lbl["item"] == "N/A":
+            if not _has_real_label(lbl):
                 continue
 
             components.append({
@@ -271,7 +292,7 @@ class V6Parser:
         components = []
         seen_ids = set()
 
-        pattern = r'BBU\(((?:CTE\d+\.(?:[A-Z]\.BBU|BBU\d+)))\)-+\n(.*?)(?=\s*BBU\((?:CTE\d+\.(?:[A-Z]\.BBU|BBU\d+))\)|\Z)'
+        pattern = r'BBU\(((?:CTE\d+\.(?:[A-Z]\.BBU|BBU\d+)))\)-+\n(.*?)' + _SECTION_BOUNDARY
         for m in re.finditer(pattern, self.content, re.DOTALL):
             bbu_id = m.group(1)
             if bbu_id in seen_ids:
@@ -281,7 +302,7 @@ class V6Parser:
             block = m.group(2)
             lbl = extract_label_fields(block)
 
-            if lbl["item"] == "N/A":
+            if not _has_real_label(lbl):
                 continue
 
             components.append({
@@ -301,7 +322,7 @@ class V6Parser:
         components = []
         seen_ids = set()
 
-        pattern = r'Interface Board\(([^)]+)\)-+\n(.*?)(?=\s*Interface Board\([^)]+\)|\Z)'
+        pattern = r'Interface Board\(([^)]+)\)-+\n(.*?)' + _SECTION_BOUNDARY
         for m in re.finditer(pattern, self.content, re.DOTALL):
             board_id = m.group(1)
             if board_id in seen_ids:
@@ -311,7 +332,7 @@ class V6Parser:
             block = m.group(2)
             lbl = extract_label_fields(block)
 
-            if lbl["item"] == "N/A":
+            if not _has_real_label(lbl):
                 continue
 
             components.append({
@@ -331,7 +352,7 @@ class V6Parser:
         components = []
         seen_ids = set()
 
-        pattern = r'Expander Board\(([^)]+)\)-+\n(.*?)(?=\s*Expander Board\([^)]+\)|\Z)'
+        pattern = r'Expander Board\(([^)]+)\)-+\n(.*?)' + _SECTION_BOUNDARY
         for m in re.finditer(pattern, self.content, re.DOTALL):
             exp_id = m.group(1)
             if exp_id in seen_ids:
@@ -341,7 +362,7 @@ class V6Parser:
             block = m.group(2)
             lbl = extract_label_fields(block)
 
-            if lbl["item"] == "N/A":
+            if not _has_real_label(lbl):
                 continue
 
             components.append({
@@ -362,7 +383,7 @@ class V6Parser:
         seen_ids = set()
         seen_serials = set()
 
-        pattern = r'SFP\(([^)]+)\)-+\n(.*?)(?=\s*SFP\([^)]+\)|\Z)'
+        pattern = r'SFP\(([^)]+)\)-+\n(.*?)' + _SECTION_BOUNDARY
         for m in re.finditer(pattern, self.content, re.DOTALL):
             sfp_id = m.group(1)
             if sfp_id in seen_ids:

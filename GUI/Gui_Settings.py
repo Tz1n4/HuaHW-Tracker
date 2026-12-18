@@ -5,6 +5,7 @@ GUI_Settings.py — Settings dialog for UniHW-Parser.
 Вид: слева список разделов, справа содержимое.
 Страница Self-test показывает результат прямо в окне.
 Секция CRM2: только токен (Bearer).
+Диагностика: логи (автоочистка, хранить N дней, открыть/очистить каталог).
 """
 
 import os
@@ -30,6 +31,8 @@ from Utils.Utils_Locale import (
 from Utils.Utils_Settings import (
     read_crm_enabled, write_crm_enabled,
     read_crm_token, write_crm_token,
+    read_log_cleanup_enabled, write_log_cleanup_enabled,
+    read_log_cleanup_days, write_log_cleanup_days,
 )
 
 
@@ -47,6 +50,8 @@ DEFAULTS = {
     "verbose_logging":   False,
     "language":          DEFAULT_LANGUAGE,
     "detailed_components": "Controller,Disk,Power Supply,BBU,Fan,I/O Module,Expansion Board,SFP Module,Enclosure",
+    "log_cleanup_enabled": False,
+    "log_cleanup_days":    0,
 }
 
 
@@ -58,7 +63,7 @@ class SettingsDialog(QDialog):
         self.settings = settings
 
         self.setWindowTitle(tr("settings_title"))
-        self.setMinimumSize(720, 520)
+        self.setMinimumSize(720, 560)
 
         self._lang_at_open = self.settings.value(
             "General/language", DEFAULTS["language"], type=str
@@ -253,6 +258,39 @@ class SettingsDialog(QDialog):
         self.cb_verbose = QCheckBox(tr("settings_verbose"))
         layout.addWidget(self.cb_verbose)
 
+        layout.addSpacing(8)
+
+        # --- Логи: автоочистка + дни ---
+        self.cb_log_cleanup = QCheckBox(tr("settings_log_cleanup"))
+        layout.addWidget(self.cb_log_cleanup)
+
+        days_row = QHBoxLayout()
+        self.log_cleanup_days_edit = QLineEdit()
+        self.log_cleanup_days_edit.setFixedWidth(80)
+        self.log_cleanup_days_edit.setPlaceholderText("0")
+        days_row.addWidget(self.log_cleanup_days_edit)
+
+        days_hint = QLabel(tr("settings_log_cleanup_days_hint"))
+        days_hint.setStyleSheet("color: #888;")
+        days_row.addWidget(days_hint, 1)
+        layout.addLayout(days_row)
+
+        # --- Кнопки: открыть / очистить каталог логов ---
+        log_btns_row = QHBoxLayout()
+
+        self.open_logs_btn = QPushButton(tr("settings_open_logs"))
+        self.open_logs_btn.setStyleSheet(self._btn_style_dark())
+        self.open_logs_btn.clicked.connect(self._open_logs_folder)
+        log_btns_row.addWidget(self.open_logs_btn)
+
+        self.clear_logs_btn = QPushButton(tr("settings_clear_logs"))
+        self.clear_logs_btn.setStyleSheet(self._btn_style_dark())
+        self.clear_logs_btn.clicked.connect(self._clear_logs_folder)
+        log_btns_row.addWidget(self.clear_logs_btn)
+
+        log_btns_row.addStretch(1)
+        layout.addLayout(log_btns_row)
+
         layout.addStretch(1)
         return page
 
@@ -425,6 +463,9 @@ class SettingsDialog(QDialog):
         self.cb_crm_enabled.setChecked(read_crm_enabled())
         self.crm_token_edit.setText(read_crm_token())
 
+        self.cb_log_cleanup.setChecked(read_log_cleanup_enabled())
+        self.log_cleanup_days_edit.setText(str(read_log_cleanup_days()))
+
     def _save_and_close(self):
         s = self.settings
 
@@ -454,6 +495,15 @@ class SettingsDialog(QDialog):
 
         write_crm_enabled(self.cb_crm_enabled.isChecked())
         write_crm_token(self.crm_token_edit.text().strip())
+
+        write_log_cleanup_enabled(self.cb_log_cleanup.isChecked())
+        try:
+            days = int(self.log_cleanup_days_edit.text().strip() or "0")
+            if days < 0:
+                days = 0
+        except Exception:
+            days = 0
+        write_log_cleanup_days(days)
 
         if new_lang != self._lang_at_open:
             self._offer_restart(new_lang)
@@ -523,6 +573,36 @@ class SettingsDialog(QDialog):
 
         self.cb_crm_enabled.setChecked(False)
         self.crm_token_edit.setText("")
+
+        self.cb_log_cleanup.setChecked(False)
+        self.log_cleanup_days_edit.setText("0")
+
+    # --------------------------------------------------------------------------
+    # ЛОГИ: открыть / очистить каталог
+    # --------------------------------------------------------------------------
+
+    def _open_logs_folder(self):
+        try:
+            from Utils.Utils_Logger import open_logs_folder
+            open_logs_folder()
+        except Exception as e:
+            QMessageBox.warning(self, tr("error"), str(e))
+
+    def _clear_logs_folder(self):
+        answer = QMessageBox.question(
+            self, tr("settings_clear_logs_title"),
+            tr("settings_clear_logs_text"),
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+        if answer != QMessageBox.StandardButton.Yes:
+            return
+
+        try:
+            from Utils.Utils_Logger import clear_logs_folder
+            clear_logs_folder()
+        except Exception as e:
+            QMessageBox.warning(self, tr("error"), str(e))
 
     # --------------------------------------------------------------------------
     # CRM2 TEST

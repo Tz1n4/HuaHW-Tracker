@@ -1,7 +1,7 @@
 ================================================================
   UniHW-Parser
   РУКОВОДСТВО РАЗРАБОТЧИКА
-  Версия 1.1.0
+  Версия 1.3.0
 ================================================================
 
 НАЗНАЧЕНИЕ
@@ -63,6 +63,7 @@ GUI/
 Utils/
   Utils_Constants.py                 — колонки, категории, формулы
   Utils_Locale.py                    — локализация RU/EN
+  Utils_Logger.py                    — логирование (Logs/, формат [date]: [mode][LEVEL] ...)
   Utils_Regex_Helpers.py             — regex, санитизация
   Utils_SelfTest.py                  — run_checks
   Utils_System.py                    — открытие файлов/URL
@@ -149,6 +150,19 @@ desc и т.д.).
 9. Обновить Docs (CHANGELOG/USER_GUIDE/DEV_GUIDE).
 10. Прогнать Self-test и реальный сценарий.
 
+ЛОГИРОВАНИЕ
+----------------------------------------------------------------
+
+Utils/Utils_Logger.py:
+  - init_log(mode="GUI"|"Console", cleanup_days=0) — создаёт Logs/UniHW_YYYYMMDD_HHMMSS.log,
+    при необходимости чистит старые (по mtime).
+  - log(level, message) / info / warn / error — пишут [date]: [mode][LEVEL] message, flush.
+  - close_log(), open_logs_folder(), clear_logs_folder(), cleanup_old_logs(days).
+
+Инициализация — в Main.py (единая точка входа): GUI → init_log("GUI"),
+CLI → init_log("Console"). Вызовы из GUI/Core/Vendors — через
+from Utils.Utils_Logger import info/warn/error (обёрнуты в try/except,
+чтобы логгер не ломал основной сценарий).
 
 КАК ДОБАВИТЬ OCR
 ----------------------------------------------------------------

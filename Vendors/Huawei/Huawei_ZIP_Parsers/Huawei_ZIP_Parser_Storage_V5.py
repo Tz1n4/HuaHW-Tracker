@@ -334,7 +334,7 @@ class V5Parser:
 
         pattern = (
             r'(?:^|\n)\s*(?:Fan )?ID:\s*'
-            r'((?:CTE|DAE)\d+(?:\.[A-Z])?\.(?:FAN|PSU)\s*\d+)\s*\n'
+            r'((?:CTE|DAE)\d+(?:\.[A-Z])?\.FAN\s*\d+)\s*\n'
             r'(.*?)'
             r'(?=\n\s*(?:Fan )?ID:|\n[A-Z][A-Za-z ]+-{5,}|\Z)'
         )
@@ -386,7 +386,7 @@ class V5Parser:
 
         pattern = (
             r'(?:^|\n)\s*(?:BBU )?ID:\s*'
-            r'((?:CTE)\d+(?:\.(?:[A-Z]\.BBU|BBU\d+|\d+|[A-Z]\.\d+|PSU\d+)))\s*\n'
+            r'(CTE\d+(?:\.(?:[A-Z]\.BBU|BBU\d+|\d+|[A-Z]\.\d+)))\s*\n'
             r'(.*?)'
             r'(?=\n\s*(?:BBU )?ID:|\n[A-Z][A-Za-z ]+-{5,}|\Z)'
         )

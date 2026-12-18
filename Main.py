@@ -46,7 +46,7 @@ from Utils.Utils_Locale import tr, trf, set_language, DEFAULT_LANGUAGE
 
 
 # ==============================================================================
-# ЗАГРУЗКА ЯЗЫКА
+# ЗАГРУЗКА ЯЗЫКА / НАСТРОЕК
 # ==============================================================================
 
 _SETTINGS_PATH = os.path.join(_SCRIPT_DIR, "Settings.ini")
@@ -64,6 +64,31 @@ def _load_language():
     set_language(lang)
 
 
+def _load_log_cleanup_days():
+    """Читает настройку автоочистки логов (дней). 0 = не очищать."""
+    days = 0
+    try:
+        from PyQt6.QtCore import QSettings
+        s = QSettings(_SETTINGS_PATH, QSettings.Format.IniFormat)
+        enabled = s.value("General/log_cleanup_enabled", False, type=bool)
+        if enabled:
+            days = s.value("General/log_cleanup_days", 0, type=int)
+    except Exception:
+        pass
+    return days or 0
+
+
+def _init_logger(mode):
+    """Инициализирует логгер (Console / GUI) и автоочистку."""
+    try:
+        from Utils.Utils_Logger import init_log, info
+        days = _load_log_cleanup_days()
+        init_log(mode=mode, cleanup_days=days)
+        info(f"Logger initialized (mode={mode}, cleanup_days={days})")
+    except Exception:
+        pass
+
+
 # ==============================================================================
 # КОНСОЛЬНЫЙ РЕЖИМ — SINGLE
 # ==============================================================================
@@ -72,8 +97,12 @@ def run_single(log_path, customer="", project=""):
     """Парсит один лог-файл и сохраняет один Excel."""
     from Core.Core_Dispatcher import HuaweiStorageParser
     from Core.Core_Export_Excel.Core_Export_Excel_ZIP import ExcelExporter
+    from Utils.Utils_Logger import info, error
+
+    _init_logger("Console")
 
     print(trf("cli_reading_file", path=log_path))
+    info(f"Parser start (single) path={log_path}")
 
     parser = HuaweiStorageParser()
     sys_info, components = parser.parse_file(log_path)
@@ -84,9 +113,16 @@ def run_single(log_path, customer="", project=""):
     print(trf("cli_version",    version=sys_info['version']))
     print(trf("cli_components", n=len(components)))
 
+    info(
+        f"Parser done: name={sys_info.get('name')} "
+        f"model={sys_info.get('model')} serial={sys_info.get('serial')} "
+        f"version={sys_info.get('version')} components={len(components)}"
+    )
+
     if customer or project:
         print(trf("cli_customer", customer=customer or "-"))
         print(trf("cli_project",  project=project or "-"))
+        info(f"Customer: {customer or '-'} | Project: {project or '-'}")
 
     print(tr("cli_generating"))
 
@@ -104,6 +140,7 @@ def run_single(log_path, customer="", project=""):
     )
 
     print(trf("cli_excel_created", path=result_path))
+    info(f"Export excel path={result_path}")
     return 0
 
 
@@ -115,9 +152,13 @@ def run_batch(folder_path, customer="", project=""):
     """Парсит все .txt в папке и сохраняет один общий Excel."""
     from Core.Core_Dispatcher import HuaweiStorageParser
     from Core.Core_Export_Excel.Core_Export_Excel_ZIP import ExcelExporter
+    from Utils.Utils_Logger import info, warn, error
+
+    _init_logger("Console")
 
     if not os.path.isdir(folder_path):
         print(trf("cli_err_not_folder", path=folder_path))
+        error(f"Batch: not a folder: {folder_path}")
         return 1
 
     txt_files = sorted([
@@ -128,14 +169,17 @@ def run_batch(folder_path, customer="", project=""):
 
     if not txt_files:
         print(trf("cli_err_no_txt", path=folder_path))
+        error(f"Batch: no .txt files in {folder_path}")
         return 1
 
     total = len(txt_files)
     print(trf("cli_found_files", n=total))
+    info(f"Parser start (batch) path={folder_path} files={total}")
 
     if customer or project:
         print(trf("cli_customer", customer=customer or "-"))
         print(trf("cli_project",  project=project or "-"))
+        info(f"Customer: {customer or '-'} | Project: {project or '-'}")
 
     print()
 
@@ -152,15 +196,18 @@ def run_batch(folder_path, customer="", project=""):
             sys_info, components = parser.parse_file(full_path)
             systems_data.append((sys_info, components))
             print(trf("cli_ok", name=sys_info['name'], n=len(components)))
+            info(f"OK: {fname} -> {sys_info.get('name')} ({len(components)} components)")
             success_count += 1
         except Exception as e:
             error_count += 1
             print(trf("cli_skip", e=e))
+            warn(f"SKIP: {fname}: {e}")
 
     print()
 
     if not systems_data:
         print(trf("cli_no_success", n=error_count))
+        error(f"Batch: no logs parsed successfully (errors={error_count})")
         return 1
 
     print(tr("cli_generating_batch"))
@@ -182,6 +229,9 @@ def run_batch(folder_path, customer="", project=""):
         summary += trf("cli_errors_suffix", n=error_count)
     print(summary)
     print(trf("cli_excel_created", path=result_path))
+
+    info(f"Parser done (batch): ok={success_count} err={error_count} total={total}")
+    info(f"Export excel path={result_path}")
     return 0
 
 
@@ -191,6 +241,7 @@ def run_batch(folder_path, customer="", project=""):
 
 def run_gui():
     """Запускает GUI."""
+    _init_logger("GUI")
     from GUI.GUI_Main import gui_main
     return gui_main()
 

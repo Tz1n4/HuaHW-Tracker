@@ -29,6 +29,7 @@ from GUI.GUI_Styles import (
 from Utils.Utils_Settings import (
     read_mode, write_mode, read_components, write_components,
     read_crm_enabled, read_crm_token,
+    read_log_cleanup_enabled, read_log_cleanup_days,
 )
 from Utils.Utils_System import open_in_system, open_url, reveal_path
 from Utils.Utils_Constants import (
@@ -60,6 +61,13 @@ class HuaHWTrackerGUI(QMainWindow):
         self._load_settings()
 
         self._initializing = False
+
+        # лог: старт GUI
+        try:
+            from Utils.Utils_Logger import info
+            info("GUI started")
+        except Exception:
+            pass
 
     # --------------------------------------------------------------------------
     # QSETTINGS — ЗАГРУЗКА
@@ -174,6 +182,11 @@ class HuaHWTrackerGUI(QMainWindow):
                 write_mode(True)
             else:
                 write_mode(False)
+            try:
+                from Utils.Utils_Logger import info
+                info("GUI closed")
+            except Exception:
+                pass
         except Exception as e:
             print(f"Failed to save settings: {e}")
         event.accept()
@@ -442,8 +455,15 @@ class HuaHWTrackerGUI(QMainWindow):
         if not self.validate_inputs():
             return
 
+        try:
+            from Utils.Utils_Logger import info, warn
+        except Exception:
+            info = warn = None
+
         if read_crm_enabled():
             if not self._check_crm_connection():
+                if warn:
+                    warn("CRM2 unavailable — stock reconciliation skipped")
                 QMessageBox.warning(
                     self,
                     tr("warning"),
@@ -486,6 +506,9 @@ class HuaHWTrackerGUI(QMainWindow):
         path = self.path_edit.text()
         include_synthetic = self.settings.value("General/include_synthetic", False, type=bool)
         verbose_logging = self.settings.value("General/verbose_logging", False, type=bool)
+
+        if info:
+            info(f"Parser start (batch={self.is_batch_mode()}) path={path}")
 
         if self.is_batch_mode():
             self.append_to_console(tr("console_start_batch"))
@@ -627,6 +650,11 @@ class HuaHWTrackerGUI(QMainWindow):
             self.append_to_console("")
             self.append_to_console(tr("console_stop_request"))
             self.status_bar.showMessage(tr("status_stop_request"))
+            try:
+                from Utils.Utils_Logger import warn
+                warn("Stop requested")
+            except Exception:
+                pass
 
     def update_batch_progress(self, current, total, filename):
         self.progress_bar.setRange(0, total)
@@ -809,9 +837,19 @@ class HuaHWTrackerGUI(QMainWindow):
                 f.write(text)
         except Exception as e:
             QMessageBox.critical(self, tr("export_error"), trf("export_write_failed", e=e))
+            try:
+                from Utils.Utils_Logger import error
+                error(f"Export console failed: {e}")
+            except Exception:
+                pass
             return
 
         self._show_export_done(path)
+        try:
+            from Utils.Utils_Logger import info
+            info(f"Export console path={path}")
+        except Exception:
+            pass
 
     def _export_systems(self):
         rows = self.systems_table.rowCount()
@@ -836,9 +874,19 @@ class HuaHWTrackerGUI(QMainWindow):
                     writer.writerow(row_data)
         except Exception as e:
             QMessageBox.critical(self, tr("export_error"), trf("export_write_failed", e=e))
+            try:
+                from Utils.Utils_Logger import error
+                error(f"Export systems failed: {e}")
+            except Exception:
+                pass
             return
 
         self._show_export_done(path)
+        try:
+            from Utils.Utils_Logger import info
+            info(f"Export systems path={path}")
+        except Exception:
+            pass
 
     def _pick_export_path(self, title, default_name, file_filter):
         export_folder = self.settings.value("General/export_folder", "", type=str)
@@ -882,6 +930,14 @@ class HuaHWTrackerGUI(QMainWindow):
             self.append_to_console("=" * 60)
             self.status_bar.showMessage(message)
 
+            try:
+                from Utils.Utils_Logger import info
+                info(f"Parser done: {message}")
+                if excel_path:
+                    info(f"Export excel path={excel_path}")
+            except Exception:
+                pass
+
             if excel_path and os.path.exists(excel_path):
                 self.last_excel_path = excel_path
                 self.open_folder_btn.setEnabled(True)
@@ -895,6 +951,11 @@ class HuaHWTrackerGUI(QMainWindow):
             self.append_to_console(f"✗ {message}")
             self.append_to_console("=" * 60)
             self.status_bar.showMessage(tr("err_critical"))
+            try:
+                from Utils.Utils_Logger import error
+                error(f"Parser failed: {message}")
+            except Exception:
+                pass
             QMessageBox.critical(self, tr("error"), message)
 
     def open_result_folder(self):
@@ -1006,6 +1067,11 @@ class HuaHWTrackerGUI(QMainWindow):
         res = check_for_update(PARSER_VERSION)
 
         if res.get("error"):
+            try:
+                from Utils.Utils_Logger import warn
+                warn(f"Update check failed: {res['error']}")
+            except Exception:
+                pass
             QMessageBox.warning(
                 self,
                 tr("update_error_title"),
@@ -1014,12 +1080,23 @@ class HuaHWTrackerGUI(QMainWindow):
             return
 
         if not res.get("available"):
+            try:
+                from Utils.Utils_Logger import info
+                info(f"Update check: up-to-date (current={PARSER_VERSION}, latest={res.get('latest','')})")
+            except Exception:
+                pass
             QMessageBox.information(
                 self,
                 tr("update_uptodate_title"),
                 trf("update_uptodate_text", version=PARSER_VERSION, latest=res.get("latest", ""))
             )
             return
+
+        try:
+            from Utils.Utils_Logger import info
+            info(f"Update available: {res.get('latest','')} (current={PARSER_VERSION})")
+        except Exception:
+            pass
 
         msg = QMessageBox(self)
         msg.setIcon(QMessageBox.Icon.Information)
@@ -1043,12 +1120,40 @@ class HuaHWTrackerGUI(QMainWindow):
     # --------------------------------------------------------------------------
 
     def show_settings(self):
+        old_crm_enabled = read_crm_enabled()
+        old_crm_token = read_crm_token()
+        old_cleanup_enabled = read_log_cleanup_enabled()
+        old_cleanup_days = read_log_cleanup_days()
+
         dlg = SettingsDialog(self.settings, parent=self)
         if dlg.exec() == QDialog.DialogCode.Accepted:
             self.detailed_components = read_components()
             self.status_bar.showMessage(tr("settings_saved"), 3000)
 
+            try:
+                from Utils.Utils_Logger import info
+                changed = []
+                if read_crm_enabled() != old_crm_enabled:
+                    changed.append("crm_enabled")
+                if read_crm_token() != old_crm_token:
+                    changed.append("crm_token")  # значение не пишем
+                if read_log_cleanup_enabled() != old_cleanup_enabled:
+                    changed.append("log_cleanup_enabled")
+                if read_log_cleanup_days() != old_cleanup_days:
+                    changed.append(f"log_cleanup_days={read_log_cleanup_days()}")
+                if changed:
+                    info("Settings changed: " + ", ".join(changed))
+                else:
+                    info("Settings saved (no tracked changes)")
+            except Exception:
+                pass
+
     def show_zip_recheck(self):
+        try:
+            from Utils.Utils_Logger import info
+            info("Open ZIP Recheck dialog")
+        except Exception:
+            pass
         dlg = ZIPRecheckDialog(self)
         dlg.exec()
 
@@ -1081,6 +1186,12 @@ class HuaHWTrackerGUI(QMainWindow):
                     vendor = v
             except Exception:
                 pass
+
+        try:
+            from Utils.Utils_Logger import info as log_info
+            log_info(f"Open Detailed Analysis dialog (files={len(file_paths)}, vendor={vendor})")
+        except Exception:
+            pass
 
         dlg = DetailedAnalysisDialog(
             self,

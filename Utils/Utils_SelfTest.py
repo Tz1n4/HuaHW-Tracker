@@ -135,6 +135,7 @@ def run_checks(test_file=None):
         "Utils": {
             "Utils/Utils_Constants.py": "Utils_Constants",
             "Utils/Utils_Locale.py": "Utils_Locale",
+            "Utils/Utils_Logger.py": "Utils_Logger",
             "Utils/Utils_Regex_Helpers.py": "Utils_Regex_Helpers",
             "Utils/Utils_SelfTest.py": "Utils_SelfTest",
             "Utils/Utils_System.py": "Utils_System",
