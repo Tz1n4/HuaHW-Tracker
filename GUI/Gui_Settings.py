@@ -2,8 +2,9 @@
 # -*- coding: utf-8 -*-
 """
 GUI_Settings.py — Settings dialog for UniHW-Parser.
-Вид: слева список разделов, справа содержимое (как в KoboldCPP).
+Вид: слева список разделов, справа содержимое.
 Страница Self-test показывает результат прямо в окне.
+Секция CRM2: только токен (Bearer).
 """
 
 import os
@@ -28,8 +29,7 @@ from Utils.Utils_Locale import (
 )
 from Utils.Utils_Settings import (
     read_crm_enabled, write_crm_enabled,
-    read_crm_user_login, write_crm_user_login,
-    read_crm_client_secret, write_crm_client_secret,
+    read_crm_token, write_crm_token,
 )
 
 
@@ -267,14 +267,10 @@ class SettingsDialog(QDialog):
         crm_form = QFormLayout()
         crm_form.setSpacing(8)
 
-        self.crm_login_edit = QLineEdit()
-        self.crm_login_edit.setPlaceholderText(tr("crm_ph_login"))
-        crm_form.addRow(tr("crm_label_login"), self.crm_login_edit)
-
-        self.crm_secret_edit = QLineEdit()
-        self.crm_secret_edit.setEchoMode(QLineEdit.EchoMode.Password)
-        self.crm_secret_edit.setPlaceholderText(tr("crm_ph_secret"))
-        crm_form.addRow(tr("crm_label_secret"), self.crm_secret_edit)
+        self.crm_token_edit = QLineEdit()
+        self.crm_token_edit.setEchoMode(QLineEdit.EchoMode.Password)
+        self.crm_token_edit.setPlaceholderText(tr("crm_ph_token"))
+        crm_form.addRow(tr("crm_label_token"), self.crm_token_edit)
 
         layout.addLayout(crm_form)
 
@@ -427,8 +423,7 @@ class SettingsDialog(QDialog):
             self.lang_combo.setCurrentIndex(idx)
 
         self.cb_crm_enabled.setChecked(read_crm_enabled())
-        self.crm_login_edit.setText(read_crm_user_login())
-        self.crm_secret_edit.setText(read_crm_client_secret())
+        self.crm_token_edit.setText(read_crm_token())
 
     def _save_and_close(self):
         s = self.settings
@@ -458,8 +453,7 @@ class SettingsDialog(QDialog):
         s.sync()
 
         write_crm_enabled(self.cb_crm_enabled.isChecked())
-        write_crm_user_login(self.crm_login_edit.text().strip())
-        write_crm_client_secret(self.crm_secret_edit.text().strip())
+        write_crm_token(self.crm_token_edit.text().strip())
 
         if new_lang != self._lang_at_open:
             self._offer_restart(new_lang)
@@ -528,18 +522,16 @@ class SettingsDialog(QDialog):
         self.settings.sync()
 
         self.cb_crm_enabled.setChecked(False)
-        self.crm_login_edit.setText("")
-        self.crm_secret_edit.setText("")
+        self.crm_token_edit.setText("")
 
     # --------------------------------------------------------------------------
     # CRM2 TEST
     # --------------------------------------------------------------------------
 
     def _test_crm(self):
-        login = self.crm_login_edit.text().strip()
-        secret = self.crm_secret_edit.text().strip()
+        token = self.crm_token_edit.text().strip()
 
-        if not login or not secret:
+        if not token:
             self.crm_test_label.setStyleSheet("color: #F44336;")
             self.crm_test_label.setText(tr("crm_test_need_creds"))
             return
@@ -550,7 +542,7 @@ class SettingsDialog(QDialog):
 
         try:
             from Core.Core_CRM_Checker import CRMChecker
-            checker = CRMChecker(client_secret=secret, user_login=login)
+            checker = CRMChecker(token=token)
             ok, msg = checker.test_connection()
         except Exception as e:
             ok, msg = False, trf("crm_test_auth_failed", e=e)

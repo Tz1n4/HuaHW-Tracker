@@ -6,10 +6,11 @@ Gui_Workers.py — фоновые потоки для GUI.
 QuickScanWorker — быстрое чтение шапки логов.
 SingleWorker    — одиночный парсинг + экспорт.
 BatchWorker     — пакетный парсинг + экспорт.
+ZIPRecheckWorker — перерасчёт ЗИП по CRM2.
 
 Если в Settings.ini включён CRM2 (crm_enabled=true),
 компоненты обогащаются полями stock_qty и stock_analogs
-через CRMChecker.
+через CRMChecker (Bearer-токен, crm_token).
 """
 
 import os
@@ -18,7 +19,7 @@ from PyQt6.QtCore import QThread, pyqtSignal
 
 from Core.Core_System_Info import parse_system_info
 from Utils.Utils_Settings import (
-    read_crm_enabled, read_crm_user_login, read_crm_client_secret,
+    read_crm_enabled, read_crm_token,
 )
 
 
@@ -151,10 +152,7 @@ class SingleWorker(QThread):
             if read_crm_enabled():
                 try:
                     from Core.Core_CRM_Checker import CRMChecker
-                    checker = CRMChecker(
-                        client_secret=read_crm_client_secret(),
-                        user_login=read_crm_user_login(),
-                    )
+                    checker = CRMChecker(token=read_crm_token())
                     cache = {}
                     _enrich_with_crm(components, checker, cache)
                     self.log_signal.emit(f"CRM2: stock updated for {len(cache)} BOM(s)")
@@ -252,10 +250,7 @@ class BatchWorker(QThread):
             if read_crm_enabled():
                 try:
                     from Core.Core_CRM_Checker import CRMChecker
-                    crm_checker = CRMChecker(
-                        client_secret=read_crm_client_secret(),
-                        user_login=read_crm_user_login(),
-                    )
+                    crm_checker = CRMChecker(token=read_crm_token())
                     self.log_signal.emit("CRM2: enabled")
                 except Exception as e:
                     self.log_signal.emit(f"CRM2: ошибка инициализации — {e}")
@@ -339,7 +334,12 @@ class BatchWorker(QThread):
         except Exception as e:
             self.log_signal.emit(f"Critical error: {e}")
             self.finished_signal.emit(False, str(e), "")
-            
+
+
+# ==============================================================================
+# ZIP RECHECK
+# ==============================================================================
+
 class ZIPRecheckWorker(QThread):
     """Воркер для перерасчёта ЗИП-отчёта по CRM2."""
 
@@ -375,5 +375,4 @@ class ZIPRecheckWorker(QThread):
                 self.finished_signal.emit(False, err, "")
         except Exception as e:
             self.log_signal.emit(f"Critical error: {e}")
-            self.finished_signal.emit(False, str(e), "")            
-            
+            self.finished_signal.emit(False, str(e), "")

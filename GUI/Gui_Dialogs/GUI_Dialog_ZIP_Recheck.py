@@ -16,7 +16,7 @@ from PyQt6.QtGui import QFont
 
 from Utils.Utils_Locale import tr, trf
 from Utils.Utils_System import open_in_system, reveal_path
-from Utils.Utils_Settings import read_crm_enabled, read_crm_user_login, read_crm_client_secret
+from Utils.Utils_Settings import read_crm_enabled, read_crm_token
 from GUI.GUI_Workers import ZIPRecheckWorker
 
 
@@ -172,10 +172,7 @@ class ZIPRecheckDialog(QDialog):
 
         try:
             from Core.Core_CRM_Checker import CRMChecker
-            checker = CRMChecker(
-                client_secret=read_crm_client_secret(),
-                user_login=read_crm_user_login(),
-            )
+            checker = CRMChecker(token=read_crm_token())
             if checker.check_connection():
                 self.checker = checker
                 self.lbl_crm_status.setStyleSheet("color: #4CAF50;")

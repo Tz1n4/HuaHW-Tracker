@@ -32,11 +32,11 @@ def run_checks(test_file=None):
 
     def add(group, label, ok, extra="", subgroup=""):
         results.append({
-            "group": group, 
+            "group": group,
             "subgroup": subgroup,
-            "label": label, 
-            "ok": bool(ok), 
-            "extra": extra
+            "label": label,
+            "ok": bool(ok),
+            "extra": extra,
         })
 
     script_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -45,7 +45,7 @@ def run_checks(test_file=None):
     # PYTHON И ЗАВИСИМОСТИ
     # --------------------------------------------------------------------------
     add("Python", "Python interpreter", True, f"v{sys.version.split()[0]}")
-    
+
     try:
         from PyQt6.QtCore import QT_VERSION_STR
         add("Python", "PyQt6 (Qt)", True, f"Qt {QT_VERSION_STR}")
@@ -58,6 +58,18 @@ def run_checks(test_file=None):
     except ImportError as e:
         add("Python", "openpyxl", False, str(e))
 
+    try:
+        import sqlite3
+        add("Python", "sqlite3", True, f"v{sqlite3.sqlite_version}")
+    except ImportError as e:
+        add("Python", "sqlite3", False, str(e))
+
+    try:
+        import requests
+        add("Python", "requests", True, f"v{requests.__version__}")
+    except ImportError as e:
+        add("Python", "requests", False, str(e))
+
     # --------------------------------------------------------------------------
     # ФАЙЛЫ ПРОЕКТА (HW-Tracker Files)
     # --------------------------------------------------------------------------
@@ -69,6 +81,7 @@ def run_checks(test_file=None):
             "Core/Core_Dispatcher.py": "Core_Dispatcher",
             "Core/Core_System_Info.py": "Core_System_Info",
             "Core/Core_CRM_Checker.py": "Core_CRM_Checker",
+            "Core/Core_Update_Checker.py": "Core_Update_Checker",
         },
         "Core_Export_Excel": {
             "Core/Core_Export_Excel/Core_Export_Excel_ZIP.py": "Core_Export_Excel_ZIP",

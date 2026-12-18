@@ -12,71 +12,6 @@ _SETTINGS_PATH = os.path.join(
 )
 
 
-# ---------------------------------------------------------------------------
-# ВНУТРЕННИЕ ХЕЛПЕРЫ
-# ---------------------------------------------------------------------------
-
-def _read_key(key, default=""):
-    """Читает значение ключа из Settings.ini (секция General/без секции)."""
-    try:
-        if os.path.exists(_SETTINGS_PATH):
-            with open(_SETTINGS_PATH, "r", encoding="utf-8") as f:
-                for line in f:
-                    line = line.strip()
-                    if line.startswith(f"{key}="):
-                        val = line.split("=", 1)[1].strip()
-                        return val
-    except Exception:
-        pass
-    return default
-
-
-def _write_key(key, value):
-    """Пишет значение ключа в Settings.ini (обновляет или вставляет)."""
-    try:
-        lines = []
-        if os.path.exists(_SETTINGS_PATH):
-            with open(_SETTINGS_PATH, "r", encoding="utf-8") as f:
-                lines = f.readlines()
-
-        found = False
-        for i, line in enumerate(lines):
-            if line.strip().startswith(f"{key}="):
-                lines[i] = f"{key}={value}\n"
-                found = True
-                break
-
-        if not found:
-            insert_at = 0
-            for i, line in enumerate(lines):
-                if line.strip().startswith("["):
-                    insert_at = i + 1
-                    break
-            lines.insert(insert_at, f"{key}={value}\n")
-
-        with open(_SETTINGS_PATH, "w", encoding="utf-8") as f:
-            f.writelines(lines)
-    except Exception as e:
-        print(f"Failed to write {key} to ini: {e}")
-
-
-def _read_bool(key, default=False):
-    val = _read_key(key, "")
-    if val.lower() in ("true", "1", "yes"):
-        return True
-    if val.lower() in ("false", "0", "no"):
-        return False
-    return default
-
-
-def _write_bool(key, value):
-    _write_key(key, "true" if value else "false")
-
-
-# ---------------------------------------------------------------------------
-# РЕЖИМ РАБОТЫ
-# ---------------------------------------------------------------------------
-
 def read_mode():
     try:
         if os.path.exists(_SETTINGS_PATH):
@@ -119,10 +54,6 @@ def write_mode(is_batch):
         print(f"Failed to write mode to ini: {e}")
 
 
-# ---------------------------------------------------------------------------
-# ДЕТАЛЬНЫЕ КОМПОНЕНТЫ
-# ---------------------------------------------------------------------------
-
 def read_components():
     try:
         if os.path.exists(_SETTINGS_PATH):
@@ -136,7 +67,7 @@ def read_components():
                             return [item.strip() for item in val.split(",")]
     except Exception:
         pass
-    return ["Controller", "Disk", "Power Supply", "BBU", "Fan", 
+    return ["Controller", "Disk", "Power Supply", "BBU", "Fan",
             "I/O Module", "Expansion Board", "SFP Module", "Enclosure"]
 
 
@@ -170,34 +101,92 @@ def write_components(components):
 
 
 # ---------------------------------------------------------------------------
-# CRM2 API
+# CRM2
 # ---------------------------------------------------------------------------
 
 def read_crm_enabled():
     """Читает флаг использования CRM2."""
-    return _read_bool("crm_enabled", False)
+    try:
+        if os.path.exists(_SETTINGS_PATH):
+            with open(_SETTINGS_PATH, "r", encoding="utf-8") as f:
+                for line in f:
+                    line = line.strip()
+                    if line.startswith("crm_enabled="):
+                        val = line.split("=", 1)[1].strip().lower()
+                        return val in ("true", "1", "yes")
+    except Exception:
+        pass
+    return False
 
 
 def write_crm_enabled(value):
     """Пишет флаг использования CRM2."""
-    _write_bool("crm_enabled", value)
+    try:
+        lines = []
+        if os.path.exists(_SETTINGS_PATH):
+            with open(_SETTINGS_PATH, "r", encoding="utf-8") as f:
+                lines = f.readlines()
+
+        found = False
+        val = "true" if value else "false"
+        for i, line in enumerate(lines):
+            if line.strip().startswith("crm_enabled="):
+                lines[i] = f"crm_enabled={val}\n"
+                found = True
+                break
+
+        if not found:
+            insert_at = 0
+            for i, line in enumerate(lines):
+                if line.strip().startswith("["):
+                    insert_at = i + 1
+                    break
+            lines.insert(insert_at, f"crm_enabled={val}\n")
+
+        with open(_SETTINGS_PATH, "w", encoding="utf-8") as f:
+            f.writelines(lines)
+    except Exception as e:
+        print(f"Failed to write crm_enabled to ini: {e}")
 
 
-def read_crm_user_login():
-    """Читает логин CRM2 (X-Hostco-User)."""
-    return _read_key("crm_user_login", "")
+def read_crm_token():
+    """Читает токен CRM2."""
+    try:
+        if os.path.exists(_SETTINGS_PATH):
+            with open(_SETTINGS_PATH, "r", encoding="utf-8") as f:
+                for line in f:
+                    line = line.strip()
+                    if line.startswith("crm_token="):
+                        return line.split("=", 1)[1].strip()
+    except Exception:
+        pass
+    return ""
 
 
-def write_crm_user_login(value):
-    """Пишет логин CRM2."""
-    _write_key("crm_user_login", value)
+def write_crm_token(value):
+    """Пишет токен CRM2."""
+    try:
+        lines = []
+        if os.path.exists(_SETTINGS_PATH):
+            with open(_SETTINGS_PATH, "r", encoding="utf-8") as f:
+                lines = f.readlines()
 
+        found = False
+        for i, line in enumerate(lines):
+            if line.strip().startswith("crm_token="):
+                lines[i] = f"crm_token={value}\n"
+                found = True
+                break
 
-def read_crm_client_secret():
-    """Читает client_secret CRM2."""
-    return _read_key("crm_client_secret", "")
+        if not found:
+            insert_at = 0
+            for i, line in enumerate(lines):
+                if line.strip().startswith("["):
+                    insert_at = i + 1
+                    break
+            lines.insert(insert_at, f"crm_token={value}\n")
 
-
-def write_crm_client_secret(value):
-    """Пишет client_secret CRM2."""
-    _write_key("crm_client_secret", value)
+        with open(_SETTINGS_PATH, "w", encoding="utf-8") as f:
+            f.writelines(lines)
+    except Exception as e:
+        print(f"Failed to write crm_token to ini: {e}")

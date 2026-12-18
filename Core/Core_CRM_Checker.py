@@ -1,18 +1,22 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Core_CRM_Checker.py — модуль интеграции с CRM2 (поиск остатков).
+Core_CRM_Checker.py — модуль интеграции с CRM2 (прод).
 
-API: OAuth2 client_credentials (auth.hostco.ru/connect/token),
-запросы с Bearer-токеном + заголовок X-Hostco-User.
+API: Bearer-токен (без OAuth), база https://crm2.hostco.ru:1337,
+пути — /api/external/...
 
-Креды:
-  1) аргументы конструктора (client_secret, user_login)
-  2) переменные окружения CRM_CLIENT_SECRET / CRM_USER_LOGIN
+Токен:
+  1) аргумент конструктора (token=...)
+  2) переменная окружения CRM_TOKEN
+  3) Settings.ini (crm_token) — читает вызывающий код (GUI/Workers)
+
+Статус «Готово к использованию» резолвится по имени из
+/api/external/SparePartStatuses/All (fallback — GUID).
+REF исключён (теперь состояние, не статус).
 """
 
 import os
-import time
 import urllib3
 import requests
 
@@ -24,78 +28,57 @@ urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 # КОНФИГ
 # ---------------------------------------------------------------------------
 
-AUTH_URL = "https://auth.hostco.ru/connect/token"
-CLIENT_ID = "spare_parts_integration"
-SCOPE = "crm_api"
-CRM_BASE_URL = "https://crm2-develop.hostco.ru:1337/"
+CRM_BASE_URL = "https://crm2.hostco.ru:1337"
 
-# GUID статусов из CRM2 (подтверждены по /api/SparePartStatuses/All)
-STATUS_READY_ID = "6e9b5a99-a785-4dba-8d44-fe434f92e03a"  # Готово к использованию
-STATUS_REF_ID   = "b5d278cb-9875-499a-b732-1d8328fb04ff"  # REF
+STATUS_READY_ID = "6e9b5a99-a785-4dba-8d44-fe434f92e03a"  # fallback
+STATUS_READY_NAME = "Готово к использованию"
 
-TARGET_STATUSES = {STATUS_READY_ID, STATUS_REF_ID}
+TARGET_STATUS_NAMES = {STATUS_READY_NAME}
+
+PAGE_SIZE = 100
 
 
 class CRMChecker:
-    """Класс для работы с API CRM2."""
+    """Класс для работы с API CRM2 (прод)."""
 
-    def __init__(self, client_secret=None, user_login=None):
-        self.client_secret = client_secret or os.getenv("CRM_CLIENT_SECRET", "")
-        self.user_login = user_login or os.getenv("CRM_USER_LOGIN", "")
+    def __init__(self, token=None):
+        self.token = token or os.getenv("CRM_TOKEN", "")
 
         self.session = requests.Session()
         self.session.verify = False
 
-        self._token = None
-        self._token_expires_at = 0
+        self._ready_status_id = STATUS_READY_ID
+        self._statuses_loaded = False
 
     # ------------------------------------------------------------------
-    # ТОКЕН
+    # ЗАГОЛОВКИ / СТАТУСЫ
     # ------------------------------------------------------------------
-
-    def _ensure_token(self):
-        """Возвращает действующий access_token, при необходимости обновляет."""
-        now = time.time()
-        if self._token and now < self._token_expires_at - 60:
-            return self._token
-
-        if not self.client_secret:
-            raise RuntimeError(tr("crm_test_no_secret"))
-
-        r = self.session.post(
-            AUTH_URL,
-            data={
-                "grant_type": "client_credentials",
-                "client_id": CLIENT_ID,
-                "client_secret": self.client_secret,
-                "scope": SCOPE,
-            },
-            headers={"Content-Type": "application/x-www-form-urlencoded"},
-            timeout=15,
-        )
-        if r.status_code != 200:
-            raise RuntimeError(
-                trf("crm_test_auth_failed", e=f"HTTP {r.status_code}: {r.text[:300]}")
-            )
-
-        js = r.json()
-        token = js.get("access_token")
-        if not token:
-            raise RuntimeError(trf("crm_test_auth_failed", e="no access_token"))
-
-        expires_in = js.get("expires_in", 3600)
-        self._token = token
-        self._token_expires_at = now + int(expires_in)
-        return token
 
     def _headers(self):
-        token = self._ensure_token()
         return {
-            "Authorization": f"Bearer {token}",
-            "X-Hostco-User": f"HOSTCO\\{self.user_login}",
+            "Authorization": f"Bearer {self.token}",
             "Accept": "application/json",
             "Content-Type": "application/json;charset=UTF-8",
         }
+
+    def _load_statuses(self):
+        """Загружает справочник статусов, резолвит Ready по имени."""
+        if self._statuses_loaded:
+            return
+
+        try:
+            url = CRM_BASE_URL + "/api/external/SparePartStatuses/All"
+            r = self.session.get(url, headers=self._headers(), timeout=10)
+            if r.status_code == 200:
+                statuses = r.json() or []
+                for s in statuses:
+                    if s.get("name") == STATUS_READY_NAME and s.get("id"):
+                        self._ready_status_id = s["id"]
+                        break
+        except Exception:
+            pass
+
+        self._statuses_loaded = True
 
     # ------------------------------------------------------------------
     # ПУБЛИЧНЫЙ API
@@ -103,10 +86,10 @@ class CRMChecker:
 
     def check_connection(self) -> bool:
         """Проверяет доступность API (запрашивает список статусов)."""
-        if not self.client_secret:
+        if not self.token:
             return False
         try:
-            url = CRM_BASE_URL + "api/SparePartStatuses/All"
+            url = CRM_BASE_URL + "/api/external/SparePartStatuses/All"
             r = self.session.get(url, headers=self._headers(), timeout=5)
             return r.status_code == 200
         except Exception:
@@ -117,18 +100,11 @@ class CRMChecker:
         Диагностическая проверка для кнопки «Тест» в настройках.
         Возвращает (ok: bool, message: str).
         """
-        if not self.client_secret:
-            return False, tr("crm_test_no_secret")
-        if not self.user_login:
-            return False, tr("crm_test_no_login")
+        if not self.token:
+            return False, tr("crm_test_no_token")
 
         try:
-            token = self._ensure_token()
-        except Exception as e:
-            return False, trf("crm_test_auth_failed", e=e)
-
-        try:
-            url = CRM_BASE_URL + "api/SparePartStatuses/All"
+            url = CRM_BASE_URL + "/api/external/SparePartStatuses/All"
             r = self.session.get(url, headers=self._headers(), timeout=10)
         except Exception as e:
             return False, trf("crm_test_request_failed", e=e)
@@ -142,30 +118,26 @@ class CRMChecker:
             statuses = []
 
         ready_name = None
-        ref_name = None
         for s in statuses:
-            if s.get("id") == STATUS_READY_ID:
+            if s.get("id") == STATUS_READY_ID or s.get("name") == STATUS_READY_NAME:
                 ready_name = s.get("name")
-            elif s.get("id") == STATUS_REF_ID:
-                ref_name = s.get("name")
+                break
 
         msg = trf(
             "crm_test_ok",
-            token_len=len(token),
+            token_len=len(self.token),
             status_count=len(statuses),
         )
         if ready_name:
             msg += " " + trf("crm_test_ready", name=ready_name)
-        if ref_name:
-            msg += ", " + trf("crm_test_ref", name=ref_name)
         return True, msg
 
     def get_stock_qty(self, part_number: str) -> int:
         """
-        Количество на складе со статусами 'Готово к использованию' + 'REF'
+        Количество на складе со статусом 'Готово к использованию'
         по основному part_number (без аналогов).
         """
-        if not part_number or not self.client_secret or not self.user_login:
+        if not part_number or not self.token:
             return 0
         try:
             return self._count_for_part_number(part_number)
@@ -174,7 +146,7 @@ class CRMChecker:
 
     def get_stock_qty_with_analogs(self, part_number: str) -> int:
         """
-        То же, но с учётом аналогов (SparePartAnalogs/ByPartNumber).
+        То же, но с учётом аналогов.
         """
         return self.get_stock_info(part_number)["total"]
 
@@ -186,9 +158,14 @@ class CRMChecker:
             "base": int,
             "analogs": [{"part_number": str, "qty": int}, ...],
           }
+
+        ВНИМАНИЕ: пока заглушка — ожидается эндпоинт CRM2 для получения
+        записей по основному Part Number (аналог FilteredSpareParts,
+        который на проде отдаёт 405). После появления — дописать
+        _count_for_part_number.
         """
         result = {"total": 0, "base": 0, "analogs": []}
-        if not part_number or not self.client_secret or not self.user_login:
+        if not part_number or not self.token:
             return result
 
         try:
@@ -214,49 +191,62 @@ class CRMChecker:
     # ------------------------------------------------------------------
 
     def _count_for_part_number(self, part_number: str) -> int:
-        url = CRM_BASE_URL + "api/SpareParts/FilteredSpareParts"
-        payload = {
-            "sparePartPartNumberFilter": part_number,
-            "pageNumber": 1,
-            "pageSize": 100,
-        }
-        r = self.session.post(
-            url, headers=self._headers(), json=payload, timeout=15
-        )
-        if r.status_code != 200:
-            raise RuntimeError(
-                f"FilteredSpareParts({part_number}) HTTP {r.status_code}"
-            )
-
-        js = r.json()
-        spare_parts = js.get("spareParts", []) or []
-
-        return sum(
-            1 for p in spare_parts
-            if p.get("sparePartStatusId") in TARGET_STATUSES
-        )
+        """
+        TODO: заменить на эндпоинт CRM2 для основного Part Number
+        (аналог FilteredSpareParts). Пока возвращает 0.
+        """
+        # Пример будущей логики (когда появится эндпоинт):
+        #
+        # url = CRM_BASE_URL + "/api/external/SpareParts/<endpoint>"
+        # payload = {"partNumber": part_number, "pageNumber": 1, "pageSize": PAGE_SIZE}
+        # r = self.session.post(url, headers=self._headers(), json=payload, timeout=15)
+        # ...
+        # return sum(1 for p in items if p.get("sparePartStatusId") == self._ready_status_id)
+        return 0
 
     def _get_analog_part_numbers(self, part_number: str):
-        """Возвращает список уникальных toPartNumber из аналогов."""
-        url = CRM_BASE_URL + f"api/SparePartAnalogs/ByPartNumber/{part_number}"
-        try:
-            r = self.session.get(url, headers=self._headers(), timeout=15)
-        except Exception:
-            return []
-
-        if r.status_code != 200:
-            return []
-
-        try:
-            js = r.json()
-        except Exception:
-            return []
-
+        """
+        Возвращает список уникальных Part Number явных аналогов
+        (SpareParts/AnalogsByPartNumber/{pn}, data[] → partNumber).
+        С пагинацией (pageNumber/pageSize).
+        """
         result = []
         seen = set()
-        for a in (js.get("analogs") or []):
-            to_pn = a.get("toPartNumber")
-            if to_pn and to_pn not in seen:
-                seen.add(to_pn)
-                result.append(to_pn)
+
+        self._load_statuses()
+
+        page = 1
+        while True:
+            url = CRM_BASE_URL + f"/api/external/SpareParts/AnalogsByPartNumber/{part_number}"
+            params = {"pageNumber": page, "pageSize": PAGE_SIZE}
+
+            try:
+                r = self.session.get(url, headers=self._headers(), params=params, timeout=15)
+            except Exception:
+                break
+
+            if r.status_code != 200:
+                break
+
+            try:
+                js = r.json()
+            except Exception:
+                break
+
+            data = js.get("data") or []
+            if not data:
+                break
+
+            for item in data:
+                pn = item.get("partNumber")
+                if pn and pn not in seen:
+                    seen.add(pn)
+                    result.append(pn)
+
+            total = js.get("recordsFiltered") or js.get("recordsTotal") or 0
+            if len(data) < PAGE_SIZE or (total and len(result) >= total):
+                break
+
+            page += 1
+
         return result

@@ -11,7 +11,7 @@ from datetime import datetime
 from PyQt6.QtWidgets import (
     QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
     QLabel, QLineEdit, QPushButton, QTextEdit, QFileDialog,
-    QMessageBox, QProgressBar, QStatusBar, QTabWidget, 
+    QMessageBox, QProgressBar, QStatusBar, QTabWidget,
     QTableWidget, QTableWidgetItem, QHeaderView, QAbstractItemView,
     QDialog, QMenu, QComboBox
 )
@@ -22,12 +22,13 @@ from GUI.GUI_Workers import SingleWorker, BatchWorker, QuickScanWorker
 from GUI.GUI_Settings import SettingsDialog
 from GUI.GUI_Dialogs.GUI_Dialog_Detailed_Analysis import DetailedAnalysisDialog
 from GUI.GUI_Dialogs.GUI_Dialog_Customer import CustomerDialog
+from GUI.GUI_Dialogs.GUI_Dialog_ZIP_Recheck import ZIPRecheckDialog
 from GUI.GUI_Styles import (
     STYLE_BTN_ACTIVE, STYLE_BTN_INACTIVE, STYLE_BTN_DARK, STYLE_BTN_DANGER
 )
 from Utils.Utils_Settings import (
     read_mode, write_mode, read_components, write_components,
-    read_crm_enabled, read_crm_user_login, read_crm_client_secret,
+    read_crm_enabled, read_crm_token,
 )
 from Utils.Utils_System import open_in_system, open_url, reveal_path
 from Utils.Utils_Constants import (
@@ -47,10 +48,10 @@ class HuaHWTrackerGUI(QMainWindow):
         self.worker = None
         self.scan_worker = None
         self.last_excel_path = ""
-        
+
         # Режимы работы: 0 = Single, 1 = Batch, 2-4 = WIP
-        self.current_mode_idx = 1 
-        
+        self.current_mode_idx = 1
+
         self.detailed_components = []
         self._initializing = True
 
@@ -76,7 +77,7 @@ class HuaHWTrackerGUI(QMainWindow):
             idx = 1
         else:
             idx = 0 if file_mode == "single" else 1
-            
+
         self.mode_combo.setCurrentIndex(idx)
         self._on_mode_changed(idx)
 
@@ -189,29 +190,22 @@ class HuaHWTrackerGUI(QMainWindow):
 
     def _on_mode_changed(self, idx):
         self.current_mode_idx = idx
-        
+
         if self.is_wip_mode():
-            self.mode_label.setText(trf("mode_current", mode=f"<b>{tr('mode_wip')}</b>"))
-            self.mode_label.setStyleSheet("color: #F44336;")
             self.action_btn.setEnabled(False)
             self.browse_btn.setEnabled(False)
             self.path_edit.clear()
         else:
             self.action_btn.setEnabled(True)
             self.browse_btn.setEnabled(True)
-            
+
             if idx == 0:
-                self.mode_label.setText(trf("mode_current", mode=f"<b>{tr('combo_mode_single')}</b>"))
-                self.path_label.setText(tr("label_log_file"))
                 self.path_edit.setPlaceholderText(tr("placeholder_file"))
                 self.browse_btn.setText(tr("browse"))
             else:
-                self.mode_label.setText(trf("mode_current", mode=f"<b>{tr('combo_mode_batch')}</b>"))
-                self.path_label.setText(tr("label_log_folder"))
                 self.path_edit.setPlaceholderText(tr("placeholder_folder"))
                 self.browse_btn.setText(tr("btn_browse_folder"))
 
-        self.mode_label.setStyleSheet("color: #aaa;")
         self.path_edit.clear()
         self.last_excel_path = ""
         self.open_folder_btn.setEnabled(False)
@@ -226,7 +220,7 @@ class HuaHWTrackerGUI(QMainWindow):
     def _start_quick_scan(self, path):
         if not path or not os.path.exists(path):
             return
-            
+
         if self.scan_worker and self.scan_worker.isRunning():
             self.scan_worker.terminate()
             self.scan_worker.wait()
@@ -282,7 +276,7 @@ class HuaHWTrackerGUI(QMainWindow):
         event.acceptProposedAction()
 
     # --------------------------------------------------------------------------
-    # ИНТЕРФЕЙС
+    # ИНТЕРФЕЙС (вариант B: тулбар + контент)
     # --------------------------------------------------------------------------
 
     def init_ui(self):
@@ -294,13 +288,15 @@ class HuaHWTrackerGUI(QMainWindow):
         central_widget = QWidget()
         self.setCentralWidget(central_widget)
         main_layout = QVBoxLayout(central_widget)
-        main_layout.setSpacing(12)
-        main_layout.setContentsMargins(20, 20, 20, 20)
+        main_layout.setSpacing(8)
+        main_layout.setContentsMargins(12, 12, 12, 12)
 
         self._build_menu_bar()
 
-        source_layout = QHBoxLayout()
-        
+        # --- СТРОКА 1: режим + путь + обзор ---
+        top_row = QHBoxLayout()
+        top_row.setSpacing(8)
+
         self.mode_combo = QComboBox()
         self.mode_combo.setFont(QFont("Arial", 10))
         self.mode_combo.addItems([
@@ -308,19 +304,15 @@ class HuaHWTrackerGUI(QMainWindow):
             tr("combo_mode_batch"),
             tr("combo_mode_archive"),
             tr("combo_mode_archive_folder"),
-            tr("combo_mode_auto")
+            tr("combo_mode_auto"),
         ])
-        
         self.mode_combo.setStyleSheet("""
             QComboBox {
                 background-color: #2d2d2d; color: #d4d4d4;
                 border: 1px solid #555; border-radius: 5px;
                 padding: 5px 10px; font-weight: bold;
             }
-            QComboBox::drop-down {
-                border: none;
-                width: 20px;
-            }
+            QComboBox::drop-down { border: none; width: 20px; }
             QComboBox::down-arrow {
                 image: none;
                 border-left: 5px solid transparent;
@@ -335,20 +327,6 @@ class HuaHWTrackerGUI(QMainWindow):
             }
         """)
         self.mode_combo.currentIndexChanged.connect(self._on_mode_changed)
-        
-        self.mode_label = QLabel(trf("mode_current", mode=f"<b>{tr('combo_mode_batch')}</b>"))
-        self.mode_label.setFont(QFont("Arial", 10))
-        self.mode_label.setStyleSheet("color: #aaa;")
-
-        source_layout.addWidget(self.mode_combo, 1)
-        source_layout.addSpacing(20)
-        source_layout.addWidget(self.mode_label, 2)
-        
-        main_layout.addLayout(source_layout)
-
-        input_layout = QHBoxLayout()
-        self.path_label = QLabel(tr("label_log_folder"))
-        self.path_label.setFont(QFont("Arial", 10, QFont.Weight.Bold))
 
         self.path_edit = QLineEdit()
         self.path_edit.setPlaceholderText(tr("placeholder_folder"))
@@ -357,15 +335,18 @@ class HuaHWTrackerGUI(QMainWindow):
         self.browse_btn = QPushButton(tr("btn_browse_folder"))
         self.browse_btn.clicked.connect(self.browse_input)
 
-        input_layout.addWidget(self.path_label)
-        input_layout.addWidget(self.path_edit, 1)
-        input_layout.addWidget(self.browse_btn)
-        main_layout.addLayout(input_layout)
+        top_row.addWidget(self.mode_combo, 0)
+        top_row.addWidget(self.path_edit, 1)
+        top_row.addWidget(self.browse_btn, 0)
 
-        btn_layout = QHBoxLayout()
+        main_layout.addLayout(top_row)
+
+        # --- СТРОКА 2: кнопки действий ---
+        btn_row = QHBoxLayout()
+        btn_row.setSpacing(8)
 
         self.action_btn = QPushButton(tr("btn_run"))
-        self.action_btn.setFont(QFont("Arial", 11, QFont.Weight.Bold))
+        self.action_btn.setFont(QFont("Arial", 10, QFont.Weight.Bold))
         self.action_btn.setStyleSheet(STYLE_BTN_DARK)
         self.action_btn.setShortcut(QKeySequence("F9"))
         self.action_btn.clicked.connect(self.run_parser)
@@ -376,19 +357,22 @@ class HuaHWTrackerGUI(QMainWindow):
         self.open_folder_btn.clicked.connect(self.open_result_folder)
         self.open_folder_btn.setEnabled(False)
 
-        btn_layout.addWidget(self.action_btn, 1)
-        btn_layout.addWidget(self.open_folder_btn, 1)
-        main_layout.addLayout(btn_layout)
+        self.clear_btn = QPushButton(tr("btn_clear"))
+        self.clear_btn.setStyleSheet(STYLE_BTN_DARK)
+        self.clear_btn.clicked.connect(self.clear_current_tab)
 
-        self.progress_bar = QProgressBar()
-        self.progress_bar.setVisible(False)
-        main_layout.addWidget(self.progress_bar)
+        self.export_btn = QPushButton(tr("btn_export"))
+        self.export_btn.setStyleSheet(STYLE_BTN_DARK)
+        self.export_btn.clicked.connect(self._show_export_menu)
 
-        self.queue_label = QLabel("")
-        self.queue_label.setFont(QFont("Arial", 9))
-        self.queue_label.setStyleSheet("color: #aaa;")
-        main_layout.addWidget(self.queue_label)
+        btn_row.addWidget(self.action_btn, 1)
+        btn_row.addWidget(self.open_folder_btn, 1)
+        btn_row.addWidget(self.clear_btn, 0)
+        btn_row.addWidget(self.export_btn, 0)
 
+        main_layout.addLayout(btn_row)
+
+        # --- ВКЛАДКИ ---
         self.tabs = QTabWidget()
         self.tabs.setFont(QFont("Arial", 10))
         self.tabs.currentChanged.connect(self._save_on_change)
@@ -427,7 +411,7 @@ class HuaHWTrackerGUI(QMainWindow):
         header.setSectionResizeMode(2, QHeaderView.ResizeMode.Interactive)
         header.setSectionResizeMode(3, QHeaderView.ResizeMode.Interactive)
         header.setSectionResizeMode(4, QHeaderView.ResizeMode.Stretch)
-        
+
         self.systems_table.setColumnWidth(0, 220)
         self.systems_table.setColumnWidth(1, 180)
         self.systems_table.setColumnWidth(2, 150)
@@ -436,27 +420,19 @@ class HuaHWTrackerGUI(QMainWindow):
         self.tabs.addTab(self.systems_table, tr("tab_systems"))
         main_layout.addWidget(self.tabs, 1)
 
-        bottom_layout = QHBoxLayout()
-
-        self.clear_btn = QPushButton(tr("btn_clear"))
-        self.clear_btn.setFont(QFont("Arial", 10))
-        self.clear_btn.setStyleSheet(STYLE_BTN_DARK)
-        self.clear_btn.clicked.connect(self.clear_current_tab)
-
-        self.export_btn = QPushButton(tr("btn_export"))
-        self.export_btn.setFont(QFont("Arial", 10))
-        self.export_btn.setStyleSheet(STYLE_BTN_DARK)
-        self.export_btn.clicked.connect(self._show_export_menu)
-
-        bottom_layout.addWidget(self.clear_btn, 1)
-        bottom_layout.addWidget(self.export_btn, 1)
-        bottom_layout.addStretch(3)
-
-        main_layout.addLayout(bottom_layout)
-
+        # --- СТАТУС-БАР + прогресс/очередь ---
         self.status_bar = QStatusBar()
         self.setStatusBar(self.status_bar)
         self.status_bar.showMessage(tr("ready"))
+
+        self.progress_bar = QProgressBar()
+        self.progress_bar.setVisible(False)
+        self.progress_bar.setFixedWidth(200)
+        self.status_bar.addPermanentWidget(self.progress_bar)
+
+        self.queue_label = QLabel("")
+        self.queue_label.setStyleSheet("color: #aaa;")
+        self.status_bar.addPermanentWidget(self.queue_label)
 
     # --------------------------------------------------------------------------
     # ЗАПУСК
@@ -493,7 +469,7 @@ class HuaHWTrackerGUI(QMainWindow):
             self._set_action_state("running")
         else:
             self._set_action_state("single")
-            
+
         self.open_folder_btn.setEnabled(False)
         self.last_excel_path = ""
 
@@ -545,10 +521,7 @@ class HuaHWTrackerGUI(QMainWindow):
     def _check_crm_connection(self) -> bool:
         try:
             from Core.Core_CRM_Checker import CRMChecker
-            checker = CRMChecker(
-                client_secret=read_crm_client_secret(),
-                user_login=read_crm_user_login(),
-            )
+            checker = CRMChecker(token=read_crm_token())
             QApplication.processEvents()
             return checker.check_connection()
         except Exception:
@@ -557,7 +530,7 @@ class HuaHWTrackerGUI(QMainWindow):
     # --------------------------------------------------------------------------
     # ОСТАЛЬНЫЕ МЕТОДЫ
     # --------------------------------------------------------------------------
-    
+
     def _set_action_state(self, state):
         try:
             self.action_btn.clicked.disconnect()
@@ -969,10 +942,12 @@ class HuaHWTrackerGUI(QMainWindow):
         file_menu.addAction(act_exit)
 
         tools_menu = menubar.addMenu(tr("menu_tools"))
-        
+
         act_zip_recheck = QAction(tr("menu_zip_recheck"), self)
         act_zip_recheck.triggered.connect(self.show_zip_recheck)
         tools_menu.addAction(act_zip_recheck)
+
+        tools_menu.addSeparator()
 
         act_detailed = QAction(tr("menu_detailed_analysis"), self)
         act_detailed.setShortcut(QKeySequence("Ctrl+D"))
@@ -1009,7 +984,7 @@ class HuaHWTrackerGUI(QMainWindow):
             links_menu.addAction(act_link)
 
         help_menu.addSeparator()
-        
+
         act_check_updates = QAction(tr("menu_check_updates"), self)
         act_check_updates.triggered.connect(self.check_updates)
         help_menu.addAction(act_check_updates)
@@ -1018,11 +993,64 @@ class HuaHWTrackerGUI(QMainWindow):
         act_about.triggered.connect(self.show_about)
         help_menu.addAction(act_about)
 
+    # --------------------------------------------------------------------------
+    # ОБНОВЛЕНИЯ
+    # --------------------------------------------------------------------------
+
+    def check_updates(self):
+        from Core.Core_Update_Checker import check_for_update
+
+        self.status_bar.showMessage(tr("update_checking"), 3000)
+        QApplication.processEvents()
+
+        res = check_for_update(PARSER_VERSION)
+
+        if res.get("error"):
+            QMessageBox.warning(
+                self,
+                tr("update_error_title"),
+                trf("update_error_text", e=res["error"])
+            )
+            return
+
+        if not res.get("available"):
+            QMessageBox.information(
+                self,
+                tr("update_uptodate_title"),
+                trf("update_uptodate_text", version=PARSER_VERSION, latest=res.get("latest", ""))
+            )
+            return
+
+        msg = QMessageBox(self)
+        msg.setIcon(QMessageBox.Icon.Information)
+        msg.setWindowTitle(tr("update_available_title"))
+        msg.setText(
+            trf("update_available_text", current=PARSER_VERSION, latest=res.get("latest", ""))
+        )
+
+        open_btn = None
+        if res.get("url"):
+            open_btn = msg.addButton(tr("update_open_release"), QMessageBox.ButtonRole.ActionRole)
+
+        msg.addButton(tr("ok"), QMessageBox.ButtonRole.AcceptRole)
+        msg.exec()
+
+        if open_btn is not None and msg.clickedButton() == open_btn:
+            self._open_url(res["url"])
+
+    # --------------------------------------------------------------------------
+    # ДИАЛОГИ / ПРОЧЕЕ
+    # --------------------------------------------------------------------------
+
     def show_settings(self):
         dlg = SettingsDialog(self.settings, parent=self)
         if dlg.exec() == QDialog.DialogCode.Accepted:
             self.detailed_components = read_components()
             self.status_bar.showMessage(tr("settings_saved"), 3000)
+
+    def show_zip_recheck(self):
+        dlg = ZIPRecheckDialog(self)
+        dlg.exec()
 
     def show_detailed_analysis(self):
         current_path = self.path_edit.text().strip()
@@ -1108,50 +1136,3 @@ class HuaHWTrackerGUI(QMainWindow):
     def show_about(self):
         text = trf("about_text", name=PARSER_NAME, version=PARSER_VERSION)
         QMessageBox.about(self, tr("about_title"), text)
-        
-    def check_updates(self):
-        from Core.Core_Update_Checker import check_for_update
-
-        self.status_bar.showMessage(tr("update_checking"), 3000)
-        QApplication.processEvents()
-
-        res = check_for_update(PARSER_VERSION)
-
-        if res.get("error"):
-            QMessageBox.warning(
-                self,
-                tr("update_error_title"),
-                trf("update_error_text", e=res["error"])
-            )
-            return
-
-        if not res.get("available"):
-            QMessageBox.information(
-                self,
-                tr("update_uptodate_title"),
-                trf("update_uptodate_text", version=PARSER_VERSION, latest=res.get("latest", ""))
-            )
-            return
-
-        # Доступна новая версия
-        msg = QMessageBox(self)
-        msg.setIcon(QMessageBox.Icon.Information)
-        msg.setWindowTitle(tr("update_available_title"))
-        msg.setText(
-            trf("update_available_text", current=PARSER_VERSION, latest=res.get("latest", ""))
-        )
-
-        open_btn = None
-        if res.get("url"):
-            open_btn = msg.addButton(tr("update_open_release"), QMessageBox.ButtonRole.ActionRole)
-
-        msg.addButton(tr("ok"), QMessageBox.ButtonRole.AcceptRole)
-        msg.exec()
-
-        if open_btn is not None and msg.clickedButton() == open_btn:
-            self._open_url(res["url"])        
-        
-    def show_zip_recheck(self):
-        from GUI.GUI_Dialogs.GUI_Dialog_ZIP_Recheck import ZIPRecheckDialog
-        dlg = ZIPRecheckDialog(self)
-        dlg.exec()
